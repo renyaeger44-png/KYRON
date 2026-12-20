@@ -177,10 +177,10 @@ footer {
         >
         <button type="submit">Rechercher</button>
     </form>
-
     <div class="tabs">
         <button class="active" data-type="web">Web</button>
         <button data-type="image">Images</button>
+        <button data-type="anime">Animés</button>
         <button data-type="video">Vidéos</button>
     </div>
 
@@ -249,7 +249,9 @@ form.addEventListener("submit", async (event) => {
             await searchImages(query);
         } else if (searchType === "video") {
             await searchVideos(query);
-        }
+        } else if (searchType === "anime") {
+    await searchAnime(query);
+      }   
     } catch (error) {
         status.textContent =
             "Une erreur est survenue. Vérifiez votre connexion Internet et réessayez.";
