@@ -1,0 +1,179 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KYRON - Chaque problème mérite une solution</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#0b1220;
+ color:white;
+ min-height:100vh;
+}
+header{
+ padding:22px;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+}
+.logo{font-size:27px;font-weight:900;letter-spacing:3px}
+.tag{color:#8ea4c5;font-size:12px}
+main{
+ max-width:720px;
+ margin:75px auto;
+ padding:20px;
+ text-align:center;
+}
+h1{font-size:42px;margin-bottom:12px}
+h1 span{color:#62a5ff}
+.intro{color:#aebdd3;line-height:1.6}
+.search{
+ display:flex;
+ background:white;
+ padding:7px;
+ border-radius:16px;
+ margin:35px 0 18px;
+}
+.search input{
+ flex:1;
+ min-width:0;
+ border:0;
+ outline:0;
+ padding:14px 10px;
+ font-size:16px;
+}
+.search button{
+ border:0;
+ border-radius:11px;
+ background:#2878ed;
+ color:white;
+ padding:13px 18px;
+ font-weight:bold;
+}
+.tabs{
+ display:flex;
+ justify-content:center;
+ gap:10px;
+ flex-wrap:wrap;
+}
+.tabs button{
+ background:#17243a;
+ border:1px solid #30415d;
+ color:#dce8fa;
+ padding:11px 17px;
+ border-radius:20px;
+}
+.tabs button.active{
+ background:#2878ed;
+ border-color:#2878ed;
+ color:white;
+}
+.info{
+ margin-top:55px;
+ display:grid;
+ grid-template-columns:repeat(3,1fr);
+ gap:12px;
+}
+.item{
+ background:#121f33;
+ border:1px solid #263852;
+ padding:18px 8px;
+ border-radius:14px;
+}
+.item strong{display:block;margin-bottom:8px}
+.item small{color:#9aacc5}
+footer{
+ text-align:center;
+ color:#71839e;
+ font-size:12px;
+ padding:25px;
+}
+@media(max-width:480px){
+ main{margin:45px auto}
+ h1{font-size:32px}
+ .search button{padding:12px}
+ .info{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header>
+ <div>
+  <div class="logo">KYRON<span style="color:#62a5ff">.</span></div>
+  <div class="tag">LE MONDE DES POSSIBILITÉS</div>
+ </div>
+ <div>🌍</div>
+</header>
+
+<main>
+ <h1>Chaque problème mérite <span>une solution.</span></h1>
+ <p class="intro">
+  Posez votre question. Explorez les connaissances.
+  Trouvez les ressources qui peuvent vous aider.
+ </p>
+
+ <form class="search" id="searchForm">
+  <input id="query" type="search"
+   placeholder="Que recherchez-vous aujourd'hui ?"
+   required>
+  <button type="submit">Chercher</button>
+ </form>
+
+ <div class="tabs">
+  <button type="button" class="active" data-type="web">🌐 Web</button>
+  <button type="button" data-type="video">▶ Vidéos</button>
+  <button type="button" data-type="image">▧ Images</button>
+ </div>
+
+ <section class="info">
+  <div class="item">
+   <strong>🔎 Rechercher</strong>
+   <small>Explorez le Web</small>
+  </div>
+  <div class="item">
+   <strong>🎓 Apprendre</strong>
+   <small>Découvrez de nouvelles idées</small>
+  </div>
+  <div class="item">
+   <strong>💡 Résoudre</strong>
+   <small>Avancez vers vos objectifs</small>
+  </div>
+ </section>
+</main>
+
+<footer>
+ KYRON © 2026 — Chaque problème mérite une solution.
+</footer>
+
+<script>
+let type = "web";
+
+document.querySelectorAll(".tabs button").forEach(button=>{
+ button.addEventListener("click",()=>{
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+  button.classList.add("active");
+  type=button.dataset.type;
+ });
+});
+
+document.getElementById("searchForm").addEventListener("submit",e=>{
+ e.preventDefault();
+ const q=document.getElementById("query").value.trim();
+ if(!q)return;
+ let url;
+ if(type==="video"){
+  url="https://www.youtube.com/results?search_query="+encodeURIComponent(q);
+ }else if(type==="image"){
+  url="https://www.google.com/search?tbm=isch&q="+encodeURIComponent(q);
+ }else{
+  url="https://www.google.com/search?q="+encodeURIComponent(q);
+ }
+ window.open(url,"_blank");
+});
+</script>
+</body>
+</html>
