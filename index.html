@@ -5,175 +5,453 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>KYRON - Chaque problème mérite une solution</title>
+
 <style>
-*{box-sizing:border-box}
-body{
- margin:0;
- font-family:Arial,sans-serif;
- background:#0b1220;
- color:white;
- min-height:100vh;
+* {
+    box-sizing: border-box;
 }
-header{
- padding:22px;
- display:flex;
- justify-content:space-between;
- align-items:center;
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #080d18;
+    color: white;
 }
-.logo{font-size:27px;font-weight:900;letter-spacing:3px}
-.tag{color:#8ea4c5;font-size:12px}
-main{
- max-width:720px;
- margin:75px auto;
- padding:20px;
- text-align:center;
+
+header {
+    text-align: center;
+    padding: 35px 15px 20px;
 }
-h1{font-size:42px;margin-bottom:12px}
-h1 span{color:#62a5ff}
-.intro{color:#aebdd3;line-height:1.6}
-.search{
- display:flex;
- background:white;
- padding:7px;
- border-radius:16px;
- margin:35px 0 18px;
+
+.logo {
+    font-size: 42px;
+    font-weight: bold;
+    letter-spacing: 5px;
+    color: #61a8ff;
 }
-.search input{
- flex:1;
- min-width:0;
- border:0;
- outline:0;
- padding:14px 10px;
- font-size:16px;
+
+.slogan {
+    color: #aab5c8;
+    font-size: 14px;
+    margin-top: 8px;
 }
-.search button{
- border:0;
- border-radius:11px;
- background:#2878ed;
- color:white;
- padding:13px 18px;
- font-weight:bold;
+
+.container {
+    max-width: 850px;
+    margin: auto;
+    padding: 15px;
 }
-.tabs{
- display:flex;
- justify-content:center;
- gap:10px;
- flex-wrap:wrap;
+
+.search-box {
+    display: flex;
+    background: #172236;
+    padding: 7px;
+    border-radius: 14px;
+    border: 1px solid #30415e;
 }
-.tabs button{
- background:#17243a;
- border:1px solid #30415d;
- color:#dce8fa;
- padding:11px 17px;
- border-radius:20px;
+
+.search-box input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: white;
+    padding: 12px;
+    font-size: 16px;
 }
-.tabs button.active{
- background:#2878ed;
- border-color:#2878ed;
- color:white;
+
+.search-box button {
+    background: #3988f5;
+    border: none;
+    border-radius: 10px;
+    color: white;
+    padding: 12px 17px;
+    font-weight: bold;
 }
-.info{
- margin-top:55px;
- display:grid;
- grid-template-columns:repeat(3,1fr);
- gap:12px;
+
+.tabs {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin: 20px 0;
+    flex-wrap: wrap;
 }
-.item{
- background:#121f33;
- border:1px solid #263852;
- padding:18px 8px;
- border-radius:14px;
+
+.tabs button {
+    background: #172236;
+    border: 1px solid #30415e;
+    color: white;
+    padding: 10px 20px;
+    border-radius: 20px;
 }
-.item strong{display:block;margin-bottom:8px}
-.item small{color:#9aacc5}
-footer{
- text-align:center;
- color:#71839e;
- font-size:12px;
- padding:25px;
+
+.tabs button.active {
+    background: #3988f5;
+    border-color: #3988f5;
 }
-@media(max-width:480px){
- main{margin:45px auto}
- h1{font-size:32px}
- .search button{padding:12px}
- .info{grid-template-columns:1fr}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-top: 30px;
+}
+
+.card {
+    background: #131e30;
+    border: 1px solid #263852;
+    padding: 20px;
+    border-radius: 13px;
+    text-align: center;
+}
+
+.card h3 {
+    color: #69aaff;
+}
+
+#status {
+    color: #aab5c8;
+    text-align: center;
+    margin: 25px 0;
+}
+
+#results {
+    margin-top: 20px;
+}
+
+.result {
+    background: #131e30;
+    border: 1px solid #263852;
+    padding: 17px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+}
+
+.result h3 {
+    margin-top: 0;
+}
+
+.result a {
+    color: #69aaff;
+    text-decoration: none;
+}
+
+.result p {
+    color: #c0cada;
+    line-height: 1.5;
+}
+
+.result img {
+    width: 100%;
+    max-height: 280px;
+    object-fit: contain;
+    border-radius: 8px;
+    margin-top: 10px;
+}
+
+footer {
+    text-align: center;
+    color: #68758a;
+    padding: 35px 10px;
+    font-size: 12px;
 }
 </style>
 </head>
+
 <body>
+
 <header>
- <div>
-  <div class="logo">KYRON<span style="color:#62a5ff">.</span></div>
-  <div class="tag">LE MONDE DES POSSIBILITÉS</div>
- </div>
- <div>🌍</div>
+    <div class="logo">KYRON</div>
+    <div class="slogan">Chaque problème mérite une solution.</div>
 </header>
 
-<main>
- <h1>Chaque problème mérite <span>une solution.</span></h1>
- <p class="intro">
-  Posez votre question. Explorez les connaissances.
-  Trouvez les ressources qui peuvent vous aider.
- </p>
+<div class="container">
 
- <form class="search" id="searchForm">
-  <input id="query" type="search"
-   placeholder="Que recherchez-vous aujourd'hui ?"
-   required>
-  <button type="submit">Chercher</button>
- </form>
+    <form class="search-box" id="searchForm">
+        <input
+            type="search"
+            id="searchInput"
+            placeholder="Que recherchez-vous ?"
+            required
+        >
+        <button type="submit">Rechercher</button>
+    </form>
 
- <div class="tabs">
-  <button type="button" class="active" data-type="web">🌐 Web</button>
-  <button type="button" data-type="video">▶ Vidéos</button>
-  <button type="button" data-type="image">▧ Images</button>
- </div>
+    <div class="tabs">
+        <button class="active" data-type="web">Web</button>
+        <button data-type="image">Images</button>
+        <button data-type="video">Vidéos</button>
+    </div>
 
- <section class="info">
-  <div class="item">
-   <strong>🔎 Rechercher</strong>
-   <small>Explorez le Web</small>
-  </div>
-  <div class="item">
-   <strong>🎓 Apprendre</strong>
-   <small>Découvrez de nouvelles idées</small>
-  </div>
-  <div class="item">
-   <strong>💡 Résoudre</strong>
-   <small>Avancez vers vos objectifs</small>
-  </div>
- </section>
-</main>
+    <div id="status">
+        Bienvenue sur KYRON. Que souhaitez-vous découvrir ?
+    </div>
+
+    <div id="results"></div>
+
+    <div class="cards">
+        <div class="card">
+            <h3>Rechercher</h3>
+            <p>Découvrez des informations et des articles.</p>
+        </div>
+
+        <div class="card">
+            <h3>Apprendre</h3>
+            <p>Explorez de nouvelles connaissances.</p>
+        </div>
+
+        <div class="card">
+            <h3>Résoudre</h3>
+            <p>Chaque problème mérite une solution.</p>
+        </div>
+    </div>
+
+</div>
 
 <footer>
- KYRON © 2026 — Chaque problème mérite une solution.
+    KYRON © 2026 — Une nouvelle façon de découvrir le monde.
 </footer>
 
 <script>
-let type = "web";
+let searchType = "web";
 
-document.querySelectorAll(".tabs button").forEach(button=>{
- button.addEventListener("click",()=>{
-  document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
-  button.classList.add("active");
-  type=button.dataset.type;
- });
+const form = document.getElementById("searchForm");
+const input = document.getElementById("searchInput");
+const results = document.getElementById("results");
+const status = document.getElementById("status");
+
+document.querySelectorAll(".tabs button").forEach(button => {
+    button.addEventListener("click", () => {
+        document.querySelectorAll(".tabs button").forEach(btn => {
+            btn.classList.remove("active");
+        });
+
+        button.classList.add("active");
+        searchType = button.dataset.type;
+    });
 });
 
-document.getElementById("searchForm").addEventListener("submit",e=>{
- e.preventDefault();
- const q=document.getElementById("query").value.trim();
- if(!q)return;
- let url;
- if(type==="video"){
-  url="https://www.youtube.com/results?search_query="+encodeURIComponent(q);
- }else if(type==="image"){
-  url="https://www.google.com/search?tbm=isch&q="+encodeURIComponent(q);
- }else{
-  url="https://www.google.com/search?q="+encodeURIComponent(q);
- }
- window.open(url,"_blank");
+form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const query = input.value.trim();
+
+    if (!query) return;
+
+    results.innerHTML = "";
+    status.textContent = "KYRON recherche : " + query + " ...";
+
+    try {
+        if (searchType === "web") {
+            await searchWeb(query);
+        } else if (searchType === "image") {
+            await searchImages(query);
+        } else if (searchType === "video") {
+            await searchVideos(query);
+        }
+    } catch (error) {
+        status.textContent =
+            "Une erreur est survenue. Vérifiez votre connexion Internet et réessayez.";
+        console.error(error);
+    }
 });
+
+function createResult(title, description, url) {
+    const article = document.createElement("div");
+    article.className = "result";
+
+    const heading = document.createElement("h3");
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = title;
+
+    heading.appendChild(link);
+
+    const paragraph = document.createElement("p");
+    paragraph.textContent = description || "Aucune description disponible.";
+
+    article.appendChild(heading);
+    article.appendChild(paragraph);
+
+    results.appendChild(article);
+}
+
+async function searchWeb(query) {
+    const params = new URLSearchParams({
+        action: "query",
+        generator: "search",
+        gsrsearch: query,
+        gsrnamespace: "0",
+        gsrlimit: "15",
+        prop: "extracts|pageimages|info",
+        exintro: "1",
+        explaintext: "1",
+        exsentences: "3",
+        piprop: "thumbnail",
+        pithumbsize: "500",
+        inprop: "url",
+        format: "json",
+        origin: "*"
+    });
+
+    const response = await fetch(
+        "https://fr.wikipedia.org/w/api.php?" + params
+    );
+
+    if (!response.ok) throw new Error("Erreur de recherche");
+
+    const data = await response.json();
+
+    const pages = Object.values(data.query?.pages || {});
+
+    if (pages.length === 0) {
+        status.textContent = "Aucun résultat trouvé.";
+        return;
+    }
+
+    status.textContent = pages.length + " résultat(s) trouvé(s).";
+
+    pages.forEach(page => {
+        createResult(
+            page.title,
+            page.extract,
+            page.fullurl || "https://fr.wikipedia.org/?curid=" + page.pageid
+        );
+    });
+}
+
+async function searchImages(query) {
+    const params = new URLSearchParams({
+        action: "query",
+        generator: "search",
+        gsrsearch: query,
+        gsrnamespace: "6",
+        gsrlimit: "20",
+        prop: "imageinfo",
+        iiprop: "url",
+        iiurlwidth: "600",
+        format: "json",
+        origin: "*"
+    });
+
+    const response = await fetch(
+        "https://commons.wikimedia.org/w/api.php?" + params
+    );
+
+    if (!response.ok) throw new Error("Erreur de recherche d'images");
+
+    const data = await response.json();
+
+    const pages = Object.values(data.query?.pages || {});
+
+    if (pages.length === 0) {
+        status.textContent = "Aucune image trouvée.";
+        return;
+    }
+
+    status.textContent = pages.length + " image(s) trouvée(s).";
+
+    pages.forEach(page => {
+        const info = page.imageinfo?.[0];
+
+        if (!info) return;
+
+        const article = document.createElement("div");
+        article.className = "result";
+
+        const heading = document.createElement("h3");
+        heading.textContent = page.title;
+
+        const image = document.createElement("img");
+        image.src = info.thumburl || info.url;
+        image.alt = page.title;
+        image.loading = "lazy";
+
+        const link = document.createElement("a");
+        link.href = info.descriptionurl || info.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Voir l'image originale";
+
+        article.appendChild(heading);
+        article.appendChild(image);
+        article.appendChild(document.createElement("br"));
+        article.appendChild(link);
+
+        results.appendChild(article);
+    });
+}
+
+async function searchVideos(query) {
+    const params = new URLSearchParams({
+        action: "query",
+        generator: "search",
+        gsrsearch: query + " filetype:video",
+        gsrnamespace: "6",
+        gsrlimit: "15",
+        prop: "imageinfo",
+        iiprop: "url",
+        format: "json",
+        origin: "*"
+    });
+
+    const response = await fetch(
+        "https://commons.wikimedia.org/w/api.php?" + params
+    );
+
+    if (!response.ok) throw new Error("Erreur de recherche vidéo");
+
+    const data = await response.json();
+
+    const pages = Object.values(data.query?.pages || {});
+
+    const videos = pages.filter(page => {
+        const title = page.title || "";
+        return /\.(ogv|webm|mp4|mpeg|mpg)$/i.test(title);
+    });
+
+    if (videos.length === 0) {
+        status.textContent = "Aucune vidéo libre trouvée pour cette recherche.";
+        return;
+    }
+
+    status.textContent = videos.length + " vidéo(s) trouvée(s).";
+
+    videos.forEach(page => {
+        const info = page.imageinfo?.[0];
+
+        if (!info) return;
+
+        const article = document.createElement("div");
+        article.className = "result";
+
+        const heading = document.createElement("h3");
+        heading.textContent = page.title;
+
+        const video = document.createElement("video");
+        video.src = info.url;
+        video.controls = true;
+        video.style.width = "100%";
+
+        const link = document.createElement("a");
+        link.href = info.descriptionurl || info.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Consulter la source";
+
+        article.appendChild(heading);
+        article.appendChild(video);
+        article.appendChild(document.createElement("br"));
+        article.appendChild(link);
+
+        results.appendChild(article);
+    });
+}
 </script>
+
 </body>
 </html>
