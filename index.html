@@ -383,18 +383,17 @@ async function searchImages(query) {
         article.appendChild(link);
 
         results.appendChild(article);
-    });
-}
+    
 
 async function searchVideos(query) {
     const params = new URLSearchParams({
         action: "query",
         generator: "search",
-        gsrsearch: query + " filetype:video",
+        gsrsearch: query,
         gsrnamespace: "6",
-        gsrlimit: "15",
+        gsrlimit: "30",
         prop: "imageinfo",
-        iiprop: "url",
+        iiprop: "url|mime",
         format: "json",
         origin: "*"
     });
@@ -403,28 +402,31 @@ async function searchVideos(query) {
         "https://commons.wikimedia.org/w/api.php?" + params
     );
 
-    if (!response.ok) throw new Error("Erreur de recherche vidéo");
+    if (!response.ok) {
+        throw new Error("Erreur de recherche vidéo");
+    }
 
     const data = await response.json();
-
     const pages = Object.values(data.query?.pages || {});
 
     const videos = pages.filter(page => {
-        const title = page.title || "";
-        return /\.(ogv|webm|mp4|mpeg|mpg)$/i.test(title);
+        const info = page.imageinfo?.[0];
+        return info && (
+            info.mime?.startsWith("video/") ||
+            /\.(ogv|webm|mp4|mpeg|mpg)$/i.test(page.title || "")
+        );
     });
 
     if (videos.length === 0) {
-        status.textContent = "Aucune vidéo libre trouvée pour cette recherche.";
+        status.textContent =
+            "Aucune vidéo trouvée. Essayez un autre mot-clé.";
         return;
     }
 
     status.textContent = videos.length + " vidéo(s) trouvée(s).";
 
     videos.forEach(page => {
-        const info = page.imageinfo?.[0];
-
-        if (!info) return;
+        const info = page.imageinfo[0];
 
         const article = document.createElement("div");
         article.className = "result";
@@ -436,6 +438,7 @@ async function searchVideos(query) {
         video.src = info.url;
         video.controls = true;
         video.style.width = "100%";
+        video.style.borderRadius = "10px";
 
         const link = document.createElement("a");
         link.href = info.descriptionurl || info.url;
@@ -445,13 +448,8 @@ async function searchVideos(query) {
 
         article.appendChild(heading);
         article.appendChild(video);
-        article.appendChild(document.createElement("br"));
         article.appendChild(link);
 
         results.appendChild(article);
     });
 }
-</script>
-
-</body>
-</html>
