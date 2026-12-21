@@ -376,20 +376,43 @@ async function searchWeb(q){
 /* TRADUCTION DES SYNOPSIS EN FRANÇAIS */
 async function translateSynopsis(text){
  if(!text) return "Résumé non disponible.";
- const source = text.slice(0,420);
- try{
-  const url = new URL("https://api.mymemory.translated.net/get");
-  url.searchParams.set("q",source);
-  url.searchParams.set("langpair","en|fr");
-  const data = await fetchJson(url.toString());
-  const translated = data.responseData?.translatedText;
-  if(data.responseStatus === 200 && translated){
-   return translated;
+ // MyMemory accepte au maximum 500 octets par requête.
+ // On découpe le résumé en morceaux plus petits pour éviter les refus.
+ const words = text.split(/\\s+/);
+ const chunks = [];
+ let part = "";
+ for(const word of words){
+  const candidate = part ? part + " " + word : word;
+  if(new TextEncoder().encode(candidate).length > 430 && part){
+   chunks.push(part);
+   part = word;
+  }else{
+   part = candidate;
   }
+ }
+ if(part) chunks.push(part);
+
+ try{
+  const translatedParts = [];
+  for(const chunk of chunks){
+   const url = new URL("https://api.mymemory.translated.net/get");
+   url.searchParams.set("q",chunk);
+   url.searchParams.set("langpair","en|fr");
+   url.searchParams.set("mt","1");
+   const response = await fetch(url.toString());
+   if(!response.ok) throw new Error("Service de traduction HTTP "+response.status);
+   const data = await response.json();
+   const translated = data.responseData?.translatedText;
+   if(data.responseStatus !== 200 || !translated || data.quotaFinished){
+    throw new Error(data.responseDetails || "Traduction indisponible ou quota atteint");
+   }
+   translatedParts.push(translated);
+  }
+  return translatedParts.join(" ");
  }catch(error){
   console.warn("Traduction indisponible :",error);
+  return "Traduction française momentanément indisponible. Réessaie plus tard.";
  }
- return source + " (traduction française indisponible pour le moment)";
 }
 
 /* RECHERCHE D'ANIMÉS */
