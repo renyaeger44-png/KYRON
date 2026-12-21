@@ -370,18 +370,33 @@ async function searchWeb(q){
  `).join("");
 }
 
+/* TRADUCTION DES SYNOPSIS EN FRANÇAIS */
+async function translateSynopsis(text){
+ if(!text) return "Résumé non disponible.";
+ const source = text.slice(0,420);
+ try{
+  const url = new URL("https://api.mymemory.translated.net/get");
+  url.searchParams.set("q",source);
+  url.searchParams.set("langpair","en|fr");
+  const data = await fetchJson(url.toString());
+  const translated = data.responseData?.translatedText;
+  if(data.responseStatus === 200 && translated){
+   return translated;
+  }
+ }catch(error){
+  console.warn("Traduction indisponible :",error);
+ }
+ return source + " (traduction française indisponible pour le moment)";
+}
+
 /* RECHERCHE D'ANIMÉS */
-
 async function searchAnime(q){
-
  const url = new URL("https://api.tenrai.org/v1/anime");
-
  url.searchParams.set("q",q);
- url.searchParams.set("limit","10");
- url.searchParams.set("sfw","");
+ url.searchParams.set("limit","8");
+ url.searchParams.set("sfw","true");
 
  const data = await fetchJson(url.toString());
-
  const anime = data.data || [];
 
  if(!anime.length){
@@ -389,45 +404,37 @@ async function searchAnime(q){
   return;
  }
 
- results.innerHTML =
- '<h2 class="results-title">Animés trouvés</h2>' +
- '<div class="anime-grid">' +
+ results.innerHTML = '<h2 class="results-title">Animés trouvés</h2><div class="anime-grid">' +
+  '<div class="status">Préparation des fiches en français...</div></div>';
 
- anime.map(item=>{
-
+ const cards = await Promise.all(anime.map(async item=>{
   const image = item.images?.jpg?.large_image_url
-   || item.images?.jpg?.image_url
-   || "";
-
-  const genres = (item.genres || [])
-   .map(g=>g.name).join(", ");
-
-  const synopsis = item.synopsis
-   ? item.synopsis.substring(0,180)+"..."
-   : "Résumé non disponible.";
+   || item.images?.jpg?.image_url || "";
+  const genres = (item.genres || []).map(g=>g.name).join(", ");
+  const synopsis = await translateSynopsis(item.synopsis || "");
+  const year = item.year || item.aired?.from?.slice(0,4) || "Non précisée";
+  const episodes = item.episodes ?? "Non précisé";
+  const score = item.score != null ? Number(item.score).toFixed(2)+"/10" : "Non disponible";
+  const title = item.title || item.title_english || "Titre inconnu";
+  const link = item.url || (item.mal_id ? "https://myanimelist.net/anime/"+item.mal_id : "https://myanimelist.net/anime");
 
   return `
    <article class="anime-card">
-    <img src="${escapeHtml(image)}"
-     alt="${escapeHtml(item.title)}"
-     loading="lazy">
-
+    ${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(title)}" loading="lazy">` : ""}
     <div class="card-info">
-     <h3>${escapeHtml(item.title)}</h3>
+     <h3>${escapeHtml(title)}</h3>
      <p>${escapeHtml(synopsis)}</p>
-     <p>⭐ Note : ${escapeHtml(item.score || "Non disponible")}</p>
-     <p>Genres : ${escapeHtml(genres || "Non précisés")}</p>
-     <a href="${escapeHtml(item.url)}"
-      target="_blank" rel="noopener noreferrer">
-      Voir la fiche de l'animé ↗
-     </a>
+     <p>🎬 Épisodes : ${escapeHtml(episodes)}</p>
+     <p>📅 Année de sortie : ${escapeHtml(year)}</p>
+     <p>🏷️ Genres : ${escapeHtml(genres || "Non précisés")}</p>
+     <p>⭐ Note : ${escapeHtml(score)}</p>
+     <a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Voir la fiche de l'animé ↗</a>
     </div>
    </article>
   `;
+ })).join("");
 
- }).join("") +
-
- '</div>';
+ results.innerHTML = '<h2 class="results-title">Animés trouvés</h2><div class="anime-grid">' + cards + '</div>';
 }
 
 /* RECHERCHE D'EBOOKS */
