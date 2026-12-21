@@ -373,82 +373,55 @@ async function searchWeb(q){
  `).join("");
 }
 
-/* TRADUCTION DES SYNOPSIS EN FRANÇAIS */
-const translationCache = new Map();
+/* RÉSUMÉS EN FRANÇAIS — SANS SERVICE DE TRADUCTION EXTERNE */
+const frenchSummaryCache = new Map();
 
-async function translateSynopsis(text){
- if(!text) return "Résumé non disponible.";
- const cacheKey = text.trim();
- if(translationCache.has(cacheKey)) return translationCache.get(cacheKey);
+async function getFrenchAnimeSummary(title){
+ if(!title) return "Résumé français non disponible pour le moment.";
+ const key = title.trim().toLowerCase();
+ if(frenchSummaryCache.has(key)) return frenchSummaryCache.get(key);
 
- // Découpage en morceaux courts pour respecter la limite MyMemory.
- const words = text.split(/\s+/);
- const chunks = [];
- let part = "";
- for(const word of words){
-  const candidate = part ? part + " " + word : word;
-  if(new TextEncoder().encode(candidate).length > 420 && part){
-   chunks.push(part);
-   part = word;
-  }else{
-   part = candidate;
-  }
+ try{
+  const url = new URL("https://fr.wikipedia.org/w/api.php");
+  const params = {
+   action:"query",
+   generator:"search",
+   gsrsearch:title+" animé",
+   gsrnamespace:"0",
+   gsrlimit:"5",
+   prop:"extracts|info",
+   exintro:"1",
+   explaintext:"1",
+   exsentences:"4",
+   inprop:"url",
+   format:"json",
+   origin:"*"
+  };
+  Object.entries(params).forEach(([k,v])=>url.searchParams.set(k,v));
+  const data = await fetchJson(url.toString());
+  const pages = Object.values(data.query?.pages || {});
+  const wanted = title.toLowerCase().replace(/[^a-z0-9À-ÿ]/g,"");
+  const page = pages.find(p=>{
+   const found = (p.title || "").toLowerCase().replace(/[^a-z0-9À-ÿ]/g,"");
+   return found.includes(wanted) || wanted.includes(found);
+  }) || pages[0];
+
+  const summary = page?.extract?.trim();
+  const result = summary || "Résumé français non disponible pour le moment.";
+  frenchSummaryCache.set(key,result);
+  return result;
+ }catch(error){
+  console.warn("Résumé Wikipédia indisponible :",error);
+  return "Résumé français non disponible pour le moment.";
  }
- if(part) chunks.push(part);
-
- const translatedParts = [];
- for(const chunk of chunks){
-  let translated = "";
-
-  // Premier choix : Apertium, service libre de traduction.
-  try{
-   const url = new URL("https://apertium.org/apy/translate");
-   url.searchParams.set("q",chunk);
-   url.searchParams.set("langpair","eng|fra");
-   url.searchParams.set("markUnknown","no");
-   const response = await fetch(url.toString());
-   if(response.ok){
-    const data = await response.json();
-    translated = data.responseData?.translatedText || "";
-   }
-  }catch(error){
-   console.warn("Apertium indisponible :",error);
-  }
-
-  // Deuxième choix : MyMemory si Apertium ne répond pas.
-  if(!translated){
-   try{
-    const url = new URL("https://api.mymemory.translated.net/get");
-    url.searchParams.set("q",chunk);
-    url.searchParams.set("langpair","en|fr");
-    const response = await fetch(url.toString());
-    if(response.ok){
-     const data = await response.json();
-     if(data.responseStatus === 200 && !data.quotaFinished){
-      translated = data.responseData?.translatedText || "";
-     }
-    }
-   }catch(error){
-    console.warn("MyMemory indisponible :",error);
-   }
-  }
-
-  if(!translated){
-   return "Traduction française momentanément indisponible. Réessaie plus tard.";
-  }
-  translatedParts.push(translated);
- }
-
- const result = translatedParts.join(" ");
- translationCache.set(cacheKey,result);
- return result;
 }
 
 /* RECHERCHE D'ANIMÉS */
 async function searchAnime(q){
- const url = new URL("https://api.tenrai.org/v1/anime");
+ const url = new URL("https://api.jikan.moe/v4/anime");
  url.searchParams.set("q",q);
  url.searchParams.set("limit","8");
+ url.searchParams.set("sfw","true");
 
  const data = await fetchJson(url.toString());
  const anime = data.data || [];
@@ -459,17 +432,18 @@ async function searchAnime(q){
  }
 
  results.innerHTML = '<h2 class="results-title">Animés trouvés</h2><div class="anime-grid">' +
-  '<div class="status">Préparation des fiches en français...</div></div>';
+  '<div class="status">Chargement des résumés en français...</div></div>';
 
  const cards = (await Promise.all(anime.map(async item=>{
-  const image = item.images?.jpg?.large_image_url
+  const image = item.images?.webp?.large_image_url
+   || item.images?.jpg?.large_image_url
    || item.images?.jpg?.image_url || "";
   const genres = (item.genres || []).map(g=>g.name).join(", ");
-  const synopsis = await translateSynopsis(item.synopsis || "");
+  const title = item.title || item.title_english || "Titre inconnu";
+  const synopsis = await getFrenchAnimeSummary(title);
   const year = item.year || item.aired?.from?.slice(0,4) || "Non précisée";
   const episodes = item.episodes ?? "Non précisé";
   const score = item.score != null ? Number(item.score).toFixed(2)+"/10" : "Non disponible";
-  const title = item.title || item.title_english || "Titre inconnu";
   const link = item.url || (item.mal_id ? "https://myanimelist.net/anime/"+item.mal_id : "https://myanimelist.net/anime");
 
   return `
