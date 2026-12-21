@@ -306,11 +306,14 @@ function escapeHtml(value){
 
 async function fetchJson(url){
  const response = await fetch(url);
-
  if(!response.ok){
-  throw new Error("Erreur du service : "+response.status);
+  let detail = "";
+  try{
+   const body = await response.json();
+   detail = body.message || body.error || body.type || "";
+  }catch(e){}
+  throw new Error("Service HTTP "+response.status+(detail ? " : "+detail : ""));
  }
-
  return response.json();
 }
 
@@ -644,7 +647,7 @@ form.addEventListener("submit",async event=>{
   console.error(error);
 
   showStatus(
-   "Impossible de charger les résultats. Vérifie ta connexion Internet et réessaie dans quelques instants."
+   "Erreur détaillée : "+(error?.message || "connexion impossible")+". Réessaie dans quelques instants."
   );
 
  }
