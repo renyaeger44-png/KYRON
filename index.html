@@ -458,16 +458,13 @@ async function searchEbooks(q){
  const url = new URL("https://openlibrary.org/search.json");
 
  url.searchParams.set("q",q);
-
  url.searchParams.set(
   "fields",
-  "title,author_name,first_publish_year,cover_i,key,has_fulltext"
+  "title,author_name,first_publish_year,cover_i,key,has_fulltext,language"
  );
-
  url.searchParams.set("limit","12");
 
  const data = await fetchJson(url.toString());
-
  const books = data.docs || [];
 
  if(!books.length){
@@ -476,54 +473,49 @@ async function searchEbooks(q){
  }
 
  results.innerHTML =
- '<h2 class="results-title">Livres et ebooks trouvés</h2>' +
- '<div class="book-grid">' +
+  '<h2 class="results-title">Livres et ebooks trouvés</h2>' +
+  '<p class="note">Les livres signalés comme disponibles peuvent être consultés depuis leur fiche Open Library. Les conditions d’accès dépendent de chaque ouvrage.</p>' +
+  '<div class="book-grid">' +
 
  books.map(book=>{
 
   const title = book.title || "Titre inconnu";
-
   const author = (book.author_name || ["Auteur inconnu"])
    .slice(0,2).join(", ");
-
   const year = book.first_publish_year || "Année inconnue";
-
   const cover = book.cover_i
    ? "https://covers.openlibrary.org/b/id/"+book.cover_i+"-M.jpg"
    : "";
-
   const bookUrl = book.key && book.key.startsWith("/works/")
    ? "https://openlibrary.org"+book.key
    : "https://openlibrary.org/search?q="+encodeURIComponent(title);
+  const hasFullText = book.has_fulltext === true;
 
   return `
    <article class="book-card">
     ${cover
-     ? `<img src="${escapeHtml(cover)}" alt="${escapeHtml(title)}" loading="lazy">`
+     ? `<img src="${escapeHtml(cover)}" alt="Couverture de ${escapeHtml(title)}" loading="lazy">`
      : `<div style="height:175px;display:grid;place-items:center;background:#17243a">📚</div>`
     }
-
     <div class="card-info">
      <h3>${escapeHtml(title)}</h3>
-     <p>Auteur : ${escapeHtml(author)}</p>
-     <p>Publication : ${escapeHtml(year)}</p>
-     <p>${book.has_fulltext
-      ? "Texte intégral signalé dans le catalogue."
-      : "Disponibilité numérique à vérifier."}
+     <p><strong>Auteur :</strong> ${escapeHtml(author)}</p>
+     <p><strong>Première publication :</strong> ${escapeHtml(year)}</p>
+     <p>${hasFullText
+      ? "📖 Texte intégral signalé dans le catalogue. Ouvre la fiche pour vérifier les conditions de lecture."
+      : "ℹ️ Lecture numérique non confirmée. Consulte la fiche pour connaître les options disponibles."}
      </p>
      <a href="${escapeHtml(bookUrl)}"
       target="_blank" rel="noopener noreferrer">
-      Consulter le livre ↗
+      ${hasFullText ? "Vérifier la lecture en ligne ↗" : "Consulter la fiche du livre ↗"}
      </a>
     </div>
    </article>
   `;
 
  }).join("") +
-
  '</div>';
 }
-
 /* RECHERCHE D'IMAGES ET DE VIDÉOS */
 
 async function searchCommons(q,mode){
