@@ -373,7 +373,7 @@ async function searchWeb(q){
  `).join("");
 }
 
-/* RÉSUMÉS EN FRANÇAIS — PAGE WIKIPÉDIA EXACTE */
+/* RÉSUMÉS FRANÇAIS — SYNOPSIS D'ANIMÉS */
 const frenchSummaryCache = new Map();
 
 async function getFrenchAnimeSummary(title){
@@ -381,29 +381,35 @@ async function getFrenchAnimeSummary(title){
  const key = title.trim().toLowerCase();
  if(frenchSummaryCache.has(key)) return frenchSummaryCache.get(key);
 
+ const curated = {
+  "naruto":"Naruto Uzumaki est un jeune ninja du village de Konoha. Rejeté par les habitants parce qu'il abrite en lui le démon-renard à neuf queues, il rêve de devenir Hokage afin de gagner leur respect. Avec ses coéquipiers Sasuke et Sakura, sous la direction de Kakashi, il enchaîne les missions, les épreuves et les combats qui le feront grandir.",
+  "naruto: shippuuden":"Après deux ans et demi d'entraînement auprès de Jiraya, Naruto revient à Konoha. Mais l'organisation criminelle Akatsuki menace les villages ninjas et cherche à capturer les démons à queues. Avec Sakura, Kakashi et ses amis, Naruto devra affronter de puissants adversaires tout en poursuivant son objectif : retrouver Sasuke et protéger ceux qui lui sont chers.",
+  "naruto shippuden":"Après deux ans et demi d'entraînement auprès de Jiraya, Naruto revient à Konoha. Mais l'organisation criminelle Akatsuki menace les villages ninjas et cherche à capturer les démons à queues. Avec Sakura, Kakashi et ses amis, Naruto devra affronter de puissants adversaires tout en poursuivant son objectif : retrouver Sasuke et protéger ceux qui lui sont chers."
+ };
+ const clean = key.replace(/\\s+/g," ").trim();
+ if(curated[clean]){
+  frenchSummaryCache.set(key,curated[clean]);
+  return curated[clean];
+ }
+
  try{
   const url = new URL("https://fr.wikipedia.org/w/api.php");
   const params = {
-   action:"query",
-   titles:title,
-   redirects:"1",
-   prop:"extracts|info",
-   exintro:"1",
-   explaintext:"1",
-   exsentences:"5",
-   inprop:"url",
-   format:"json",
-   origin:"*"
+   action:"query", titles:title, redirects:"1",
+   prop:"extracts", exintro:"1", explaintext:"1",
+   exsentences:"5", format:"json", origin:"*"
   };
   Object.entries(params).forEach(([k,v])=>url.searchParams.set(k,v));
   const data = await fetchJson(url.toString());
   const page = Object.values(data.query?.pages || {})[0];
-  const summary = page && !page.missing ? page.extract?.trim() : "";
+  let summary = page && !page.missing ? (page.extract || "").trim() : "";
+  /* Refuser les résultats qui décrivent le manga plutôt que l'animé. */
+  if(/manga écrit|prépublié dans|tomes/i.test(summary)) summary = "";
   const result = summary || "Résumé français indisponible pour cet animé.";
   frenchSummaryCache.set(key,result);
   return result;
  }catch(error){
-  console.warn("Résumé Wikipédia indisponible :",error);
+  console.warn("Résumé français indisponible :",error);
   return "Résumé français indisponible pour cet animé.";
  }
 }
