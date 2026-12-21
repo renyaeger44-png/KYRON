@@ -409,7 +409,7 @@ async function searchAnime(q){
  results.innerHTML = '<h2 class="results-title">Animés trouvés</h2><div class="anime-grid">' +
   '<div class="status">Préparation des fiches en français...</div></div>';
 
- const cards = await Promise.all(anime.map(async item=>{
+ const cards = (await Promise.all(anime.map(async item=>{
   const image = item.images?.jpg?.large_image_url
    || item.images?.jpg?.image_url || "";
   const genres = (item.genres || []).map(g=>g.name).join(", ");
@@ -434,7 +434,7 @@ async function searchAnime(q){
     </div>
    </article>
   `;
- })).join("");
+ }))).join("");
 
  results.innerHTML = '<h2 class="results-title">Animés trouvés</h2><div class="anime-grid">' + cards + '</div>';
 }
