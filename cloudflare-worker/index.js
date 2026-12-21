@@ -31,7 +31,8 @@ export default {
         return json({ error: "Le texte dépasse la limite autorisée." }, 413, allowedOrigin);
       }
 
-      const response = await fetch("https://api-free.deepl.com/v2/translate", {
+      const apiBase = env.DEEPL_API_URL || "https://api.deepl.com";
+      const response = await fetch(apiBase.replace(/\\/$/, "") + "/v2/translate", {
         method: "POST",
         headers: {
           "Authorization": `DeepL-Auth-Key ${env.DEEPL_API_KEY}`,
