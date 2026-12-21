@@ -374,16 +374,20 @@ async function searchWeb(q){
 }
 
 /* TRADUCTION DES SYNOPSIS EN FRANÇAIS */
+const translationCache = new Map();
+
 async function translateSynopsis(text){
  if(!text) return "Résumé non disponible.";
- // MyMemory accepte au maximum 500 octets par requête.
- // On découpe le résumé en morceaux plus petits pour éviter les refus.
- const words = text.split(/\\s+/);
+ const cacheKey = text.trim();
+ if(translationCache.has(cacheKey)) return translationCache.get(cacheKey);
+
+ // Découpage en morceaux courts pour respecter la limite MyMemory.
+ const words = text.split(/\s+/);
  const chunks = [];
  let part = "";
  for(const word of words){
   const candidate = part ? part + " " + word : word;
-  if(new TextEncoder().encode(candidate).length > 430 && part){
+  if(new TextEncoder().encode(candidate).length > 420 && part){
    chunks.push(part);
    part = word;
   }else{
@@ -392,27 +396,52 @@ async function translateSynopsis(text){
  }
  if(part) chunks.push(part);
 
- try{
-  const translatedParts = [];
-  for(const chunk of chunks){
-   const url = new URL("https://api.mymemory.translated.net/get");
+ const translatedParts = [];
+ for(const chunk of chunks){
+  let translated = "";
+
+  // Premier choix : Apertium, service libre de traduction.
+  try{
+   const url = new URL("https://apertium.org/apy/translate");
    url.searchParams.set("q",chunk);
-   url.searchParams.set("langpair","en|fr");
-   url.searchParams.set("mt","1");
+   url.searchParams.set("langpair","eng|fra");
+   url.searchParams.set("markUnknown","no");
    const response = await fetch(url.toString());
-   if(!response.ok) throw new Error("Service de traduction HTTP "+response.status);
-   const data = await response.json();
-   const translated = data.responseData?.translatedText;
-   if(data.responseStatus !== 200 || !translated || data.quotaFinished){
-    throw new Error(data.responseDetails || "Traduction indisponible ou quota atteint");
+   if(response.ok){
+    const data = await response.json();
+    translated = data.responseData?.translatedText || "";
    }
-   translatedParts.push(translated);
+  }catch(error){
+   console.warn("Apertium indisponible :",error);
   }
-  return translatedParts.join(" ");
- }catch(error){
-  console.warn("Traduction indisponible :",error);
-  return "Traduction française momentanément indisponible. Réessaie plus tard.";
+
+  // Deuxième choix : MyMemory si Apertium ne répond pas.
+  if(!translated){
+   try{
+    const url = new URL("https://api.mymemory.translated.net/get");
+    url.searchParams.set("q",chunk);
+    url.searchParams.set("langpair","en|fr");
+    const response = await fetch(url.toString());
+    if(response.ok){
+     const data = await response.json();
+     if(data.responseStatus === 200 && !data.quotaFinished){
+      translated = data.responseData?.translatedText || "";
+     }
+    }
+   }catch(error){
+    console.warn("MyMemory indisponible :",error);
+   }
+  }
+
+  if(!translated){
+   return "Traduction française momentanément indisponible. Réessaie plus tard.";
+  }
+  translatedParts.push(translated);
  }
+
+ const result = translatedParts.join(" ");
+ translationCache.set(cacheKey,result);
+ return result;
 }
 
 /* RECHERCHE D'ANIMÉS */
