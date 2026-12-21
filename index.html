@@ -391,10 +391,10 @@ async function translateSynopsis(text){
 
 /* RECHERCHE D'ANIMÉS */
 async function searchAnime(q){
- const url = new URL("https://api.tenrai.org/v1/anime");
+ const url = new URL("https://api.jikan.moe/v4/anime");
  url.searchParams.set("q",q);
  url.searchParams.set("limit","8");
- // Le paramètre sfw est volontairement omis : Tenrai attend un booléen, pas une chaîne vide.
+ url.searchParams.set("sfw","true");
 
  const data = await fetchJson(url.toString());
  const anime = data.data || [];
