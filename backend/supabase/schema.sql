@@ -10,6 +10,9 @@ create table if not exists private.app_settings (
   owner_user_id uuid not null
 );
 
+-- La table privée reste inaccessible aux rôles applicatifs et bénéficie aussi de RLS.
+alter table private.app_settings enable row level security;
+
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text,
