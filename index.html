@@ -310,7 +310,7 @@ async function fetchJson(url){
   let detail = "";
   try{
    const body = await response.json();
-   detail = body.message || body.error || body.type || "";
+   detail = body.message || body.error?.message || body.error || body.type || "";
   }catch(e){}
   throw new Error("Service HTTP "+response.status+(detail ? " : "+detail : ""));
  }
@@ -416,52 +416,40 @@ async function getFrenchAnimeSummary(title){
  }
 }
 
-/* RECHERCHE D'ANIMÉS */
+/* GENRES D'ANIMÉS EN FRANÇAIS */
+function frenchGenre(name){
+ const map = {Action:'Action',Adventure:'Aventure',Comedy:'Comédie',Drama:'Drame',Fantasy:'Fantaisie',Horror:'Horreur',Mystery:'Mystère',Romance:'Romance','Sci-Fi':'Science-fiction','Slice of Life':'Tranche de vie',Sports:'Sport',Supernatural:'Surnaturel',Suspense:'Suspense','Award Winning':'Primé','Avant Garde':'Avant-garde',Gourmet:'Cuisine',Music:'Musique',School:'École',Historical:'Historique',Mecha:'Mécha',Military:'Militaire',Psychological:'Psychologique',Samurai:'Samouraï',Space:'Espace','Super Power':'Super-pouvoirs',Vampire:'Vampires'};
+ return map[name] || name;
+}
+
+/* RECHERCHE D'ANIMÉS — API DE REMPLACEMENT */
 async function searchAnime(q){
- const url = new URL("https://api.jikan.moe/v4/anime");
- url.searchParams.set("q",q);
- url.searchParams.set("limit","8");
- url.searchParams.set("sfw","true");
-
- const data = await fetchJson(url.toString());
- const anime = data.data || [];
-
- if(!anime.length){
-  showStatus("Aucun animé trouvé. Essaie un autre titre.");
-  return;
- }
-
- results.innerHTML = '<h2 class="results-title">Animés trouvés</h2><div class="anime-grid">' +
-  '<div class="status">Chargement des résumés en français...</div></div>';
-
- const cards = (await Promise.all(anime.map(async item=>{
-  const image = item.images?.webp?.large_image_url
-   || item.images?.jpg?.large_image_url
-   || item.images?.jpg?.image_url || "";
-  const genres = (item.genres || []).map(g=>g.name).join(", ");
-  const title = item.title || item.title_english || "Titre inconnu";
+ const url = new URL('https://jikan.lucashdo.com/v1/anime');
+ url.searchParams.set('q',q);
+ url.searchParams.set('page','1');
+ const response = await fetchJson(url.toString());
+ const anime = response.data || [];
+ if(!anime.length){showStatus('Aucun animé trouvé. Essaie un autre titre.');return;}
+ results.innerHTML = '<h2 class="results-title">Animés trouvés</h2><div class="anime-grid"><div class="status">Préparation des fiches en français...</div></div>';
+ const cards = (await Promise.all(anime.slice(0,8).map(async item=>{
+  const title = item.title || item.titleEnglish || 'Titre inconnu';
+  const image = item.imageUrl || item.images?.large || item.images?.medium || '';
+  const genres = (item.genres || []).map(g=>frenchGenre(g.name)).join(', ');
+  const year = item.year || item.aired?.from?.slice(0,4) || 'Non précisée';
+  const episodes = item.episodes ?? 'Non précisé';
+  const score = item.score != null ? Number(item.score).toFixed(2)+'/10' : 'Non disponible';
   const synopsis = await getFrenchAnimeSummary(title);
-  const year = item.year || item.aired?.from?.slice(0,4) || "Non précisée";
-  const episodes = item.episodes ?? "Non précisé";
-  const score = item.score != null ? Number(item.score).toFixed(2)+"/10" : "Non disponible";
-  const link = item.url || (item.mal_id ? "https://myanimelist.net/anime/"+item.mal_id : "https://myanimelist.net/anime");
-
-  return `
-   <article class="anime-card">
-    ${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(title)}" loading="lazy">` : ""}
-    <div class="card-info">
-     <h3>${escapeHtml(title)}</h3>
-     <p>${escapeHtml(synopsis)}</p>
-     <p>🎬 Épisodes : ${escapeHtml(episodes)}</p>
-     <p>📅 Année de sortie : ${escapeHtml(year)}</p>
-     <p>🏷️ Genres : ${escapeHtml(genres || "Non précisés")}</p>
-     <p>⭐ Note : ${escapeHtml(score)}</p>
-     <a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Voir la fiche de l'animé ↗</a>
-    </div>
-   </article>
-  `;
- }))).join("");
-
+  const link = item.url || (item.malId ? 'https://myanimelist.net/anime/'+item.malId : 'https://myanimelist.net/anime');
+  return '<article class="anime-card">' +
+   (image ? '<img src="'+escapeHtml(image)+'" alt="'+escapeHtml(title)+'" loading="lazy">' : '') +
+   '<div class="card-info"><h3>'+escapeHtml(title)+'</h3>' +
+   '<p>'+escapeHtml(synopsis)+'</p>' +
+   '<p>🎬 Épisodes : '+escapeHtml(episodes)+'</p>' +
+   '<p>📅 Année de sortie : '+escapeHtml(year)+'</p>' +
+   '<p>🏷️ Genres : '+escapeHtml(genres || 'Non précisés')+'</p>' +
+   '<p>⭐ Note : '+escapeHtml(score)+'</p>' +
+   '<a href="'+escapeHtml(link)+'" target="_blank" rel="noopener noreferrer">Voir la fiche de l’animé ↗</a></div></article>';
+ }))).join('');
  results.innerHTML = '<h2 class="results-title">Animés trouvés</h2><div class="anime-grid">' + cards + '</div>';
 }
 
