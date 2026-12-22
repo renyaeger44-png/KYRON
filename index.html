@@ -256,6 +256,7 @@ footer{
   <button type="button" class="active" data-type="web">🌐 Web</button>
   <button type="button" data-type="anime">🎌 Animés</button>
   <button type="button" data-type="ebook">📚 Ebooks</button>
+  <button type="button" data-type="manga">📖 Mangas & scans</button>
   <button type="button" data-type="image">🖼 Images</button>
   <button type="button" data-type="video">▶ Vidéos</button>
  </div>
@@ -603,6 +604,24 @@ results.addEventListener("click",event=>{
  if(!button) return;
  openEbookReader(button.dataset.readTitle,button.dataset.readId);
 });
+/* MANGAS, PLANCHES ET CHAPITRES — SOURCES OFFICIELLES */
+function searchManga(q){
+ const sources = [
+  {name:"MANGA Plus by SHUEISHA",description:"Mangas publiés par Shueisha, dont One Piece, Naruto et d'autres séries. Les chapitres et les langues disponibles varient selon le titre et le pays.",url:"https://mangaplus.shueisha.co.jp/"},
+  {name:"WEBTOON en français",description:"Bandes dessinées et webtoons à lire en ligne, avec des œuvres proposées par leurs créateurs et éditeurs.",url:"https://www.webtoons.com/fr/"},
+  {name:"Izneo",description:"Catalogue numérique de mangas, BD et comics. Certains titres nécessitent un achat ou un abonnement.",url:"https://www.izneo.com/fr/"}
+ ];
+ results.innerHTML = '<h2 class="results-title">Mangas & scans : '+escapeHtml(q)+'</h2>' +
+  '<p class="note">KYRON te dirige vers des bibliothèques officielles ou des œuvres mises à disposition par leurs ayants droit. La disponibilité dépend du titre et de la région. KYRON ne propose pas de copies non autorisées.</p>' +
+  '<div class="book-grid">' + sources.map(source=>
+   '<article class="book-card"><div style="height:105px;display:grid;place-items:center;background:#17243a;font-size:42px">📚</div>' +
+   '<div class="card-info"><h3>'+escapeHtml(source.name)+'</h3>' +
+   '<p>'+escapeHtml(source.description)+'</p>' +
+   '<p><strong>Ta recherche :</strong> '+escapeHtml(q)+'</p>' +
+   '<div class="book-actions"><a href="'+escapeHtml(source.url)+'" target="_blank" rel="noopener noreferrer">Ouvrir la bibliothèque ↗</a></div></div></article>'
+  ).join("") + '</div>';
+}
+
 /* RECHERCHE D'IMAGES ET DE VIDÉOS */
 
 async function searchCommons(q,mode){
@@ -726,6 +745,10 @@ form.addEventListener("submit",async event=>{
 
   else if(type === "ebook"){
    await searchEbooks(q);
+  }
+
+  else if(type === "manga"){
+   searchManga(q);
   }
 
   else{
