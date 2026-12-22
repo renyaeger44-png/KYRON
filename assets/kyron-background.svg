@@ -1,32 +1,55 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
 <defs>
- <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#07152d"/><stop offset=".52" stop-color="#0b1d3b"/><stop offset="1" stop-color="#080d25"/></linearGradient>
- <linearGradient id="wave" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#087da8" stop-opacity=".22"/><stop offset=".5" stop-color="#10b8d4" stop-opacity=".55"/><stop offset="1" stop-color="#3479e8" stop-opacity=".28"/></linearGradient>
- <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8caac7" stop-opacity=".06"/><stop offset=".5" stop-color="#9bb8d6" stop-opacity=".17"/><stop offset="1" stop-color="#4a6c98" stop-opacity=".06"/></linearGradient>
- <radialGradient id="glow"><stop stop-color="#167ab4" stop-opacity=".28"/><stop offset="1" stop-color="#071426" stop-opacity="0"/></radialGradient>
- <pattern id="dots" width="48" height="48" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#73bfff" opacity=".24"/></pattern>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#06152f"/><stop offset=".5" stop-color="#0b2450"/><stop offset="1" stop-color="#090d2b"/></linearGradient>
+ <linearGradient id="wave" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#087da8" stop-opacity=".48"/><stop offset=".5" stop-color="#10c5e8" stop-opacity=".82"/><stop offset="1" stop-color="#3479e8" stop-opacity=".52"/></linearGradient>
+ <linearGradient id="cubeTop" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a5f3ff" stop-opacity=".82"/><stop offset="1" stop-color="#168bd5" stop-opacity=".65"/></linearGradient>
+ <linearGradient id="cubeLeft" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#147bbd" stop-opacity=".78"/><stop offset="1" stop-color="#071c45" stop-opacity=".9"/></linearGradient>
+ <linearGradient id="cubeRight" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#27d6f2" stop-opacity=".7"/><stop offset="1" stop-color="#1453a4" stop-opacity=".9"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#168ed4" stop-opacity=".42"/><stop offset="1" stop-color="#071426" stop-opacity="0"/></radialGradient>
+ <pattern id="dots" width="44" height="44" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.5" fill="#8bdcff" opacity=".34"/></pattern>
+ <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="12"/></filter>
 </defs>
 <rect width="1600" height="1000" fill="url(#bg)"/>
-<rect width="1600" height="1000" fill="url(#dots)" opacity=".4"/>
-<ellipse cx="810" cy="410" rx="760" ry="540" fill="url(#glow)"/>
-<g fill="none" stroke="url(#edge)" stroke-width="18" opacity=".55">
- <path d="M-180 120 130 430 360 200 590 430 760 260"/>
- <path d="M1050 -170 1280 60 1450 -110 1740 180"/>
- <path d="M-100 930 210 620 420 830 610 640 800 830"/>
- <path d="M1120 1080 1360 840 1540 1020 1740 820"/>
+<rect width="1600" height="1000" fill="url(#dots)" opacity=".58"/>
+<ellipse cx="800" cy="420" rx="850" ry="590" fill="url(#glow)"/>
+<!-- cubes with luminous edges -->
+<g opacity=".92">
+ <g transform="translate(185 210) scale(1.12)">
+  <path d="M0 0 105 -60 210 0 105 62Z" fill="url(#cubeTop)" stroke="#9beeff" stroke-width="4"/>
+  <path d="M0 0 105 62 105 184 0 122Z" fill="url(#cubeLeft)" stroke="#4ac8ef" stroke-width="4"/>
+  <path d="M105 62 210 0 210 122 105 184Z" fill="url(#cubeRight)" stroke="#75e5ff" stroke-width="4"/>
+  <path d="M105 -60V62M105 62V184" fill="none" stroke="#c5f7ff" stroke-opacity=".5" stroke-width="3"/>
+ </g>
+ <g transform="translate(1240 155) scale(.78)">
+  <path d="M0 0 105 -60 210 0 105 62Z" fill="url(#cubeTop)" stroke="#9beeff" stroke-width="4"/>
+  <path d="M0 0 105 62 105 184 0 122Z" fill="url(#cubeLeft)" stroke="#4ac8ef" stroke-width="4"/>
+  <path d="M105 62 210 0 210 122 105 184Z" fill="url(#cubeRight)" stroke="#75e5ff" stroke-width="4"/>
+ </g>
+ <g transform="translate(1100 690) scale(.58)" opacity=".8">
+  <path d="M0 0 105 -60 210 0 105 62Z" fill="url(#cubeTop)" stroke="#9beeff" stroke-width="5"/>
+  <path d="M0 0 105 62 105 184 0 122Z" fill="url(#cubeLeft)" stroke="#4ac8ef" stroke-width="5"/>
+  <path d="M105 62 210 0 210 122 105 184Z" fill="url(#cubeRight)" stroke="#75e5ff" stroke-width="5"/>
+ </g>
+ <g transform="translate(365 760) scale(.42)" opacity=".72">
+  <path d="M0 0 105 -60 210 0 105 62Z" fill="url(#cubeTop)" stroke="#9beeff" stroke-width="5"/>
+  <path d="M0 0 105 62 105 184 0 122Z" fill="url(#cubeLeft)" stroke="#4ac8ef" stroke-width="5"/>
+  <path d="M105 62 210 0 210 122 105 184Z" fill="url(#cubeRight)" stroke="#75e5ff" stroke-width="5"/>
+ </g>
 </g>
-<path d="M0 770 C190 650 260 690 390 790 C540 910 650 870 800 790 C1000 680 1120 690 1260 790 C1400 890 1510 840 1600 760 L1600 1000 0 1000Z" fill="url(#wave)"/>
-<path d="M0 835 C210 700 290 760 420 850 C580 960 720 920 870 835 C1050 735 1180 745 1320 845 C1440 930 1520 900 1600 840" fill="none" stroke="#25c5e8" stroke-opacity=".58" stroke-width="5"/>
-<path d="M0 900 C180 800 290 830 420 900 C590 990 740 970 900 890 C1080 800 1210 815 1350 900 C1460 970 1530 950 1600 910" fill="none" stroke="#568cff" stroke-opacity=".48" stroke-width="4"/>
-<g stroke="#138bd2" stroke-width="2.5" stroke-opacity=".42" fill="none">
- <path d="M930 180 1080 280 1210 190 1370 300 1510 220 1600 280"/>
- <path d="M1080 280 1110 440 1280 500 1370 300 1510 220"/>
- <path d="M1210 190 1280 500 1450 590 1600 520"/>
- <path d="M40 520 190 430 330 520 470 420 610 520"/>
- <path d="M190 430 240 600 410 680 470 420"/>
+<!-- luminous blue wave shapes -->
+<path d="M0 690 C170 570 275 610 410 720 C560 840 690 835 830 735 C1010 605 1150 615 1290 720 C1420 820 1510 790 1600 690 L1600 1000 0 1000Z" fill="url(#wave)"/>
+<path d="M0 760 C210 620 300 690 440 785 C590 890 740 875 890 770 C1070 645 1200 670 1350 780 C1460 860 1530 840 1600 780" fill="none" stroke="#54e4ff" stroke-opacity=".88" stroke-width="6"/>
+<path d="M0 850 C180 750 300 770 440 850 C610 950 760 945 920 850 C1100 750 1230 780 1370 865 C1480 930 1540 915 1600 875" fill="none" stroke="#75aaff" stroke-opacity=".76" stroke-width="5"/>
+<!-- network lines and nodes -->
+<g stroke="#23b9ef" stroke-width="3" stroke-opacity=".48" fill="none">
+ <path d="M900 120 1050 230 1200 130 1370 260 1530 160 1600 220"/>
+ <path d="M1050 230 1090 420 1270 475 1370 260 1530 160"/>
+ <path d="M1200 130 1270 475 1450 560 1600 480"/>
+ <path d="M20 470 180 360 340 470 490 350 650 470"/>
+ <path d="M180 360 230 560 420 650 490 350"/>
 </g>
-<g fill="#26bce8" opacity=".82">
- <circle cx="930" cy="180" r="6"/><circle cx="1080" cy="280" r="8"/><circle cx="1210" cy="190" r="6"/><circle cx="1370" cy="300" r="8"/><circle cx="1510" cy="220" r="6"/><circle cx="1110" cy="440" r="6"/><circle cx="1280" cy="500" r="8"/><circle cx="1450" cy="590" r="6"/><circle cx="40" cy="520" r="6"/><circle cx="190" cy="430" r="8"/><circle cx="330" cy="520" r="6"/><circle cx="470" cy="420" r="8"/><circle cx="610" cy="520" r="6"/><circle cx="240" cy="600" r="6"/><circle cx="410" cy="680" r="7"/>
+<g fill="#65e8ff">
+ <circle cx="900" cy="120" r="7"/><circle cx="1050" cy="230" r="10"/><circle cx="1200" cy="130" r="7"/><circle cx="1370" cy="260" r="10"/><circle cx="1530" cy="160" r="7"/><circle cx="1090" cy="420" r="7"/><circle cx="1270" cy="475" r="10"/><circle cx="1450" cy="560" r="7"/><circle cx="20" cy="470" r="7"/><circle cx="180" cy="360" r="10"/><circle cx="340" cy="470" r="7"/><circle cx="490" cy="350" r="10"/><circle cx="650" cy="470" r="7"/><circle cx="230" cy="560" r="7"/><circle cx="420" cy="650" r="9"/>
 </g>
-<rect width="1600" height="1000" fill="#050b19" opacity=".08"/>
+<rect width="1600" height="1000" fill="#030817" opacity=".015"/>
 </svg>
