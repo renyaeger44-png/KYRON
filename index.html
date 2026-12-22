@@ -620,34 +620,43 @@ function frenchGenre(name){
 }
 
 /* RECHERCHE D'ANIMÉS — API DE REMPLACEMENT */
+async function fetchAniListMedia(q,kind){
+ const query='query ($search: String) { Page(page: 1, perPage: 18) { media(search: $search, type: '+kind+', sort: SEARCH_MATCH) { id idMal title { romaji english native } description(asHtml: false) coverImage { large medium } genres episodes chapters volumes averageScore status seasonYear format siteUrl } } }';
+ const response=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query,variables:{search:q}})});
+ if(!response.ok)throw new Error("AniList HTTP "+response.status);
+ const payload=await response.json();
+ if(payload.errors?.length)throw new Error("AniList GraphQL error");
+ return payload.data?.Page?.media||[];
+}
 async function searchAnime(q){
- const url = new URL('https://jikan.lucashdo.com/v1/anime');
- url.searchParams.set('q',q);
- url.searchParams.set('page','1');
- const response = await fetchJson(url.toString());
- const anime = response.data || [];
- if(!anime.length){showStatus('Aucun animé trouvé. Essaie un autre titre.');return;}
- results.innerHTML = '<h2 class="results-title">Animés trouvés</h2><div class="anime-grid"><div class="status">Préparation des fiches en français...</div></div>';
- const cards = (await Promise.all(anime.slice(0,8).map(async item=>{
-  const title = item.title || item.titleEnglish || 'Titre inconnu';
-  const image = item.imageUrl || item.images?.large || item.images?.medium || '';
-  const genres = (item.genres || []).map(g=>frenchGenre(g.name)).join(', ');
-  const year = item.year || item.aired?.from?.slice(0,4) || 'Non précisée';
-  const episodes = item.episodes ?? 'Non précisé';
-  const score = item.score != null ? Number(item.score).toFixed(2)+'/10' : 'Non disponible';
-  const synopsis = await getFrenchAnimeSummary(title);
-  const link = item.url || (item.malId ? 'https://myanimelist.net/anime/'+item.malId : 'https://myanimelist.net/anime');
-  return '<article class="anime-card">' +
-   (image ? '<img src="'+escapeHtml(image)+'" alt="'+escapeHtml(title)+'" loading="lazy">' : '') +
-   '<div class="card-info"><h3>'+escapeHtml(title)+'</h3>' +
-   '<p>'+escapeHtml(synopsis)+'</p>' +
-   '<p>🎬 Épisodes : '+escapeHtml(episodes)+'</p>' +
-   '<p>📅 Année de sortie : '+escapeHtml(year)+'</p>' +
-   '<p>🏷️ Genres : '+escapeHtml(genres || 'Non précisés')+'</p>' +
-   '<p>⭐ Note : '+escapeHtml(score)+'</p>' +
-   '<a href="'+escapeHtml(link)+'" target="_blank" rel="noopener noreferrer">Voir la fiche de l’animé ↗</a></div></article>';
- }))).join('');
- results.innerHTML = '<h2 class="results-title">Animés trouvés</h2><div class="anime-grid">' + cards + '</div>';
+ let anime=[],source="AniList";
+ try{anime=await fetchAniListMedia(q,"ANIME");}
+ catch(error){
+  console.warn("AniList indisponible, essai Kitsu",error);
+  const url=new URL("https://kitsu.io/api/edge/anime");
+  url.searchParams.set("filter[text]",q);url.searchParams.set("page[limit]","18");
+  const data=await fetchJson(url.toString());
+  anime=(data.data||[]).map(item=>{
+   const a=item.attributes||{};
+   return {title:{romaji:a.canonicalTitle,english:a.titles?.en},description:a.synopsis,coverImage:{large:a.posterImage?.large||a.posterImage?.original},episodes:a.episodeCount,seasonYear:a.startDate?Number(a.startDate.slice(0,4)):null,averageScore:a.averageRating?Number(a.averageRating):null,genres:[],siteUrl:"https://kitsu.io/anime/"+a.slug};
+  });source="Kitsu";
+ }
+ if(!anime.length){
+  results.innerHTML='<h2 class="results-title">Animés</h2><div class="status">Aucun animé correspondant trouvé. Essaie un autre titre ou consulte les catalogues partenaires.</div><div class="source-links"><a href="https://anilist.co/search/anime?search='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">AniList ↗</a><a href="https://kitsu.io/anime?filter[text]='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Kitsu ↗</a></div>';
+  return;
+ }
+ const cards=anime.slice(0,18).map(item=>{
+  const title=item.title?.english||item.title?.romaji||item.title?.native||"Titre inconnu";
+  const image=item.coverImage?.large||item.coverImage?.medium||"";
+  const description=String(item.description||"Synopsis non disponible.").replace(/<br\s*\/?>/gi," ").replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").slice(0,520);
+  const genres=(item.genres||[]).map(frenchGenre).join(", ")||"Non précisés";
+  const year=item.seasonYear||"Non précisée";
+  const episodes=item.episodes??"Non précisé";
+  const score=item.averageScore!=null?(Number(item.averageScore)/10).toFixed(1)+"/10":"Non disponible";
+  const link=item.siteUrl||"https://anilist.co/search/anime?search="+encodeURIComponent(title);
+  return '<article class="anime-card">'+(image?'<img src="'+escapeHtml(image)+'" alt="'+escapeHtml(title)+'" loading="lazy" referrerpolicy="no-referrer">':'')+'<div class="card-info"><h3>'+escapeHtml(title)+'</h3><p>'+escapeHtml(description)+'</p><p>Épisodes : '+escapeHtml(episodes)+'</p><p>Année : '+escapeHtml(year)+'</p><p>Genres : '+escapeHtml(genres)+'</p><p>Note : '+escapeHtml(score)+'</p><a href="'+escapeHtml(link)+'" target="_blank" rel="noopener noreferrer">Fiche complète ↗</a></div></article>';
+ }).join("");
+ results.innerHTML='<h2 class="results-title">Animés trouvés</h2><p class="source-note">Catalogue : '+source+'. Les fiches et images restent attribuées à leur source. La disponibilité du streaming dépend des plateformes et de ton pays.</p><div class="source-links"><a href="https://www.crunchyroll.com/fr/" target="_blank" rel="noopener noreferrer">Crunchyroll ↗</a><a href="https://www.animationdigitalnetwork.fr/" target="_blank" rel="noopener noreferrer">ADN ↗</a><a href="https://www.netflix.com/" target="_blank" rel="noopener noreferrer">Netflix ↗</a></div><div class="anime-grid">'+cards+'</div>';
 }
 
 /* RECHERCHE, LECTURE ET TÉLÉCHARGEMENT DES EBOOKS */
@@ -801,41 +810,78 @@ document.addEventListener("keydown",event=>{
  if(event.key==="Escape")closeMangaReader();
 });
 async function searchManga(q){
- const term=q.replace(/["\\]/g," ").trim();
- const query='mediatype:texts AND (title:"'+term+'" OR subject:"'+term+'")';
- const url=new URL("https://archive.org/advancedsearch.php");
- url.searchParams.set("q",query);
- ["identifier","title","creator","year"].forEach(field=>url.searchParams.append("fl[]",field));
- url.searchParams.set("rows","15");
- url.searchParams.set("output","json");
- const data=await fetchJson(url.toString());
- const docs=(data.response?.docs||[]).filter(item=>item.identifier);
- if(!docs.length){
-  results.innerHTML='<h2 class="results-title">Mangas & scans</h2><div class="status">Aucun document public trouvé pour « '+escapeHtml(q)+' ». Consulte les bibliothèques officielles.</div><div class="book-actions"><a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus ↗</a><a href="https://www.webtoons.com/fr/" target="_blank" rel="noopener noreferrer">WEBTOON ↗</a></div>';
-  return;
+ const tasks=await Promise.allSettled([
+  fetchAniListMedia(q,"MANGA"),
+  (async()=>{
+   const url=new URL("https://api.mangadex.org/manga");
+   url.searchParams.set("title",q);url.searchParams.set("limit","18");
+   url.searchParams.set("includes[]","cover_art");
+   url.searchParams.append("contentRating[]","safe");
+   url.searchParams.append("contentRating[]","suggestive");
+   url.searchParams.set("order[relevance]","desc");
+   return fetchJson(url.toString());
+  })(),
+  (async()=>{
+   const term=q.replace(/["\\]/g," ").trim().split(/\s+/).filter(Boolean).slice(0,6);
+   const query='mediatype:texts AND ('+term.map(word=>'title:('+word+') OR subject:('+word+')').join(" OR ")+')';
+   const url=new URL("https://archive.org/advancedsearch.php");
+   url.searchParams.set("q",query);
+   ["identifier","title","creator","year"].forEach(field=>url.searchParams.append("fl[]",field));
+   url.searchParams.set("rows","12");url.searchParams.set("output","json");
+   return fetchJson(url.toString());
+  })()
+ ]);
+ const ani=tasks[0].status==="fulfilled"?tasks[0].value:[];
+ const dex=tasks[1].status==="fulfilled"?(tasks[1].value.data||[]):[];
+ const docs=tasks[2].status==="fulfilled"?(tasks[2].value.response?.docs||[]).filter(item=>item.identifier):[];
+ let html='<h2 class="results-title">Mangas & scans : '+escapeHtml(q)+'</h2><div class="source-links"><a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus ↗</a><a href="https://www.webtoons.com/fr/" target="_blank" rel="noopener noreferrer">WEBTOON ↗</a><a href="https://www.viz.com/shonenjump" target="_blank" rel="noopener noreferrer">VIZ / Shonen Jump ↗</a></div>';
+ if(ani.length){
+  html+='<h3 class="results-title">Catalogue manga — AniList</h3><div class="book-grid">'+ani.slice(0,12).map(item=>{
+   const title=item.title?.english||item.title?.romaji||item.title?.native||"Titre inconnu";
+   const cover=item.coverImage?.large||item.coverImage?.medium||"";
+   const description=String(item.description||"Synopsis non disponible.").replace(/<br\s*\/?>/gi," ").replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").slice(0,260);
+   const genres=(item.genres||[]).map(frenchGenre).join(", ")||"Non précisés";
+   const link=item.siteUrl||"https://anilist.co/search/manga?search="+encodeURIComponent(title);
+   return '<article class="book-card">'+(cover?'<img src="'+escapeHtml(cover)+'" alt="'+escapeHtml(title)+'" loading="lazy" referrerpolicy="no-referrer">':'')+'<div class="card-info"><h3>'+escapeHtml(title)+'</h3><p>'+escapeHtml(description)+'</p><p>Genres : '+escapeHtml(genres)+'</p><p>Chapitres : '+escapeHtml(item.chapters??"Non précisé")+' · Volumes : '+escapeHtml(item.volumes??"Non précisé")+'</p><a href="'+escapeHtml(link)+'" target="_blank" rel="noopener noreferrer">Voir la fiche ↗</a></div></article>';
+  }).join("")+'</div>';
  }
- showStatus("Vérification des licences des documents trouvés...");
- const checked=await Promise.all(docs.map(async item=>{
-  try{
-   const meta=await fetchJson("https://archive.org/metadata/"+encodeURIComponent(item.identifier));
-   const license=meta.metadata?.licenseurl||meta.metadata?.license||"";
-   if(!allowedMangaLicense(license))return null;
-   return {...item,licenseurl:license};
-  }catch(error){return null;}
- }));
- const items=checked.filter(Boolean);
- if(!items.length){
-  results.innerHTML='<h2 class="results-title">Mangas & scans</h2><div class="status">Des documents ont été trouvés, mais aucune licence autorisant clairement leur lecture intégrée n’a pu être confirmée.</div><div class="book-actions"><a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus ↗</a><a href="https://www.webtoons.com/fr/" target="_blank" rel="noopener noreferrer">WEBTOON ↗</a><a href="https://archive.org/" target="_blank" rel="noopener noreferrer">Internet Archive ↗</a></div>';
-  return;
+ if(dex.length){
+  html+='<h3 class="results-title">Catalogue et disponibilité — MangaDex</h3><div class="book-grid">'+dex.slice(0,12).map(item=>{
+   const attr=item.attributes||{};
+   const title=attr.title?.en||Object.values(attr.title||{})[0]||"Titre sans nom";
+   const description=attr.description?.en||"Description non disponible.";
+   const coverRel=(item.relationships||[]).find(rel=>rel.type==="cover_art");
+   const cover=coverRel?.attributes?.fileName? "https://uploads.mangadex.org/covers/"+encodeURIComponent(item.id)+"/"+encodeURIComponent(coverRel.attributes.fileName)+".256.jpg":"";
+   const link="https://mangadex.org/title/"+encodeURIComponent(item.id);
+   const status=attr.status||"Statut non précisé";
+   return '<article class="book-card">'+(cover?'<img src="'+cover+'" alt="'+escapeHtml(title)+'" loading="lazy" referrerpolicy="no-referrer">':'')+'<div class="card-info"><h3>'+escapeHtml(title)+'</h3><p>'+escapeHtml(String(description).replace(/<[^>]*>/g," ").slice(0,260))+'</p><p>Statut : '+escapeHtml(status)+'</p><a href="'+link+'" target="_blank" rel="noopener noreferrer">Consulter sur MangaDex ↗</a></div></article>';
+  }).join("")+'</div><p class="source-note">Résultats MangaDex : KYRON affiche les fiches et renvoie vers la plateforme pour consulter les chapitres. Les crédits des groupes de traduction et les demandes de retrait doivent être respectés.</p>';
  }
- items.forEach(item=>mangaItems.set(item.identifier,item));
- results.innerHTML='<h2 class="results-title">Scans lisibles dans KYRON</h2><p class="note">Seuls les documents dont la licence du domaine public ou Creative Commons BY / BY-SA a été confirmée sont proposés ici.</p><div class="book-grid">'+items.map(item=>{
-  const title=item.title||"Document sans titre";
-  const creator=Array.isArray(item.creator)?item.creator.join(", "):(item.creator||"Auteur non précisé");
-  const year=item.year||"Date inconnue";
-  const license=item.licenseurl||"Licence non précisée";
-  return '<article class="book-card"><div style="height:145px;display:grid;place-items:center;background:#17243a;font-size:48px">📖</div><div class="card-info"><h3>'+escapeHtml(title)+'</h3><p><strong>Auteur :</strong> '+escapeHtml(creator)+'</p><p><strong>Année :</strong> '+escapeHtml(year)+'</p><p class="manga-license">Licence : '+escapeHtml(license)+'</p><div class="manga-card-actions"><button type="button" data-manga-id="'+escapeHtml(item.identifier)+'">📖 Lire dans KYRON</button><a href="https://archive.org/details/'+encodeURIComponent(item.identifier)+'" target="_blank" rel="noopener noreferrer">Détails ↗</a></div></div></article>';
- }).join("")+'</div><p class="note">Pour les mangas commerciaux, consulte <a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus</a>.</p>';
+ if(docs.length){
+  showStatus("Vérification des licences des documents d’archives...");
+  const checked=await Promise.all(docs.map(async item=>{
+   try{
+    const meta=await fetchJson("https://archive.org/metadata/"+encodeURIComponent(item.identifier));
+    const license=meta.metadata?.licenseurl||meta.metadata?.license||"";
+    return allowedMangaLicense(license)?{...item,licenseurl:license}:null;
+   }catch(error){return null;}
+  }));
+  const items=checked.filter(Boolean);
+  items.forEach(item=>mangaItems.set(item.identifier,item));
+  if(items.length){
+   html+='<h3 class="results-title">Scans sous licence ouverte — Internet Archive</h3><p class="source-note">Seules les œuvres dont la licence domaine public ou Creative Commons BY / BY-SA est confirmée peuvent être lues dans KYRON.</p><div class="book-grid">'+items.map(item=>{
+    const title=item.title||"Document sans titre";
+    const creator=Array.isArray(item.creator)?item.creator.join(", "):(item.creator||"Auteur non précisé");
+    const license=item.licenseurl||"Licence non précisée";
+    return '<article class="book-card"><div style="height:110px;display:grid;place-items:center;background:#17243a;font-size:42px">📖</div><div class="card-info"><h3>'+escapeHtml(title)+'</h3><p>Auteur : '+escapeHtml(creator)+'</p><p>Licence : '+escapeHtml(license)+'</p><div class="manga-card-actions"><button type="button" data-manga-id="'+escapeHtml(item.identifier)+'">Lire dans KYRON</button><a href="https://archive.org/details/'+encodeURIComponent(item.identifier)+'" target="_blank" rel="noopener noreferrer">Détails ↗</a></div></div></article>';
+   }).join("")+'</div>';
+  }
+ }
+ if(!ani.length&&!dex.length&&!docs.length){
+  html+='<div class="status">Aucun résultat intégré n’est disponible pour le moment. Essaie un autre titre ou consulte les catalogues partenaires.</div>';
+ }
+ html+='<p class="source-note">KYRON ne copie pas les chapitres commerciaux et ne contourne aucun abonnement. Les fiches sont fournies par AniList et MangaDex ; les scans intégrés proviennent uniquement d’archives dont la licence ouverte a été vérifiée. MangaDex exige notamment l’attribution et le respect des demandes de retrait des groupes.</p>';
+ results.innerHTML=html;
 }
 results.addEventListener("click",event=>{
  const button=event.target.closest("button[data-manga-id]");
