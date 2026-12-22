@@ -662,22 +662,35 @@ document.addEventListener("keydown",event=>{
  if(event.key==="Escape") closeMangaReader();
 });
 async function searchManga(q){
- const term=q.replace(/"/g," ").replace(/\\/g," ");
- const query='(title:"'+term+'" OR subject:"'+term+'") AND mediatype:texts AND (licenseurl:*creativecommons.org/publicdomain/* OR licenseurl:*creativecommons.org/licenses/by/* OR licenseurl:*creativecommons.org/licenses/by-sa/*)';
+ const term=q.replace(/["\\]/g," ").trim();
+ const query='mediatype:texts AND (title:"'+term+'" OR subject:"'+term+'")';
  const url=new URL("https://archive.org/advancedsearch.php");
  url.searchParams.set("q",query);
- ["identifier","title","creator","year","licenseurl","description"].forEach(field=>url.searchParams.append("fl[]",field));
- url.searchParams.set("rows","24");
+ ["identifier","title","creator","year"].forEach(field=>url.searchParams.append("fl[]",field));
+ url.searchParams.set("rows","15");
  url.searchParams.set("output","json");
  const data=await fetchJson(url.toString());
- const docs=data.response?.docs||[];
- const items=docs.filter(item=>item.identifier&&allowedMangaLicense(item.licenseurl));
+ const docs=(data.response?.docs||[]).filter(item=>item.identifier);
+ if(!docs.length){
+  results.innerHTML='<h2 class="results-title">Mangas & scans</h2><div class="status">Aucun document trouvé pour « '+escapeHtml(q)+' ». Essaie un titre plus court ou consulte les bibliothèques officielles.</div><div class="book-actions"><a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus ↗</a><a href="https://www.webtoons.com/fr/" target="_blank" rel="noopener noreferrer">WEBTOON ↗</a></div>';
+  return;
+ }
+ showStatus("Vérification des licences des documents trouvés...");
+ const checked=await Promise.all(docs.map(async item=>{
+  try{
+   const meta=await fetchJson("https://archive.org/metadata/"+encodeURIComponent(item.identifier));
+   const license=meta.metadata?.licenseurl||meta.metadata?.license||"";
+   if(!allowedMangaLicense(license)) return null;
+   return {...item,licenseurl:license};
+  }catch(error){return null;}
+ }));
+ const items=checked.filter(Boolean);
  if(!items.length){
-  results.innerHTML='<h2 class="results-title">Mangas & scans</h2><div class="status">Aucun scan correspondant avec une licence de diffusion clairement identifiée n’a été trouvé. Essaie un autre titre ou consulte les plateformes officielles.</div><div class="book-actions"><a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus ↗</a><a href="https://www.webtoons.com/fr/" target="_blank" rel="noopener noreferrer">WEBTOON ↗</a></div>';
+  results.innerHTML='<h2 class="results-title">Mangas & scans</h2><div class="status">J’ai trouvé des documents, mais aucune licence de diffusion autorisant clairement leur lecture intégrée n’a pu être confirmée. KYRON préfère ne pas afficher de scans dont les droits sont incertains.</div><div class="book-actions"><a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus ↗</a><a href="https://www.webtoons.com/fr/" target="_blank" rel="noopener noreferrer">WEBTOON ↗</a><a href="https://archive.org/" target="_blank" rel="noopener noreferrer">Internet Archive ↗</a></div>';
   return;
  }
  items.forEach(item=>mangaItems.set(item.identifier,item));
- results.innerHTML='<h2 class="results-title">Scans lisibles dans KYRON</h2><p class="note">Résultats filtrés sur les licences du domaine public ou Creative Commons BY / BY-SA déclarées dans les métadonnées. Vérifie les conditions de chaque œuvre.</p><div class="book-grid">'+items.map(item=>{
+ results.innerHTML='<h2 class="results-title">Scans lisibles dans KYRON</h2><p class="note">Seuls les documents dont la licence du domaine public ou Creative Commons BY / BY-SA a été confirmée sont proposés ici.</p><div class="book-grid">'+items.map(item=>{
   const title=item.title||"Document sans titre";
   const creator=Array.isArray(item.creator)?item.creator.join(", "):(item.creator||"Auteur non précisé");
   const year=item.year||"Date inconnue";
