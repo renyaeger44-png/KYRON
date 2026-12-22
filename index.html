@@ -288,6 +288,20 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #75df
 .image-feature h3{margin:0 0 6px}
 .image-section-label{margin:20px 0 10px;color:#b8cbe6;font-size:16px}
 
+
+/* KYRON ART DIRECTION V2 */
+body{background-color:#080f1d;background-image:radial-gradient(ellipse at 12% 8%,rgba(26,105,190,.22),transparent 34%),radial-gradient(ellipse at 88% 28%,rgba(105,62,184,.16),transparent 32%),radial-gradient(ellipse at 48% 92%,rgba(15,137,155,.12),transparent 38%),linear-gradient(145deg,#080f1d 0%,#0c1729 48%,#080f1d 100%);background-attachment:fixed;position:relative}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.16;background-image:linear-gradient(rgba(132,173,225,.11) 1px,transparent 1px),linear-gradient(90deg,rgba(132,173,225,.11) 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(to bottom,black,transparent 85%)}
+header{position:relative}
+.brand-mark{filter:drop-shadow(0 0 13px rgba(54,146,255,.48))}
+.search{background:#fff!important;border:2px solid rgba(210,228,255,.95)!important;box-shadow:0 0 0 5px rgba(53,128,224,.10),0 16px 45px rgba(0,0,0,.28)!important}
+.search input{background:#fff!important;color:#101827!important;border-radius:10px}
+.search input::placeholder{color:#66758a;opacity:1}
+.search button{background:linear-gradient(135deg,#2878ed,#1554c4)!important}
+.item,.image-card,.anime-card,.book-card{box-shadow:0 12px 30px rgba(0,0,0,.12)}
+.spell-suggestions{background:linear-gradient(120deg,#162943,#18233d)}
+@media(max-width:560px){body{background-attachment:scroll}.search{border-radius:18px}.search input{color:#101827!important;background:#fff!important}}
+
 </style>
 </head>
 
@@ -445,12 +459,27 @@ async function fetchJson(url){
 
 /* AIDE À L'ORTHOGRAPHE : SUGGESTIONS DE RECHERCHE */
 async function getSearchSuggestions(query){
- try{
-  const url=new URL("https://fr.wikipedia.org/w/api.php");
-  Object.entries({action:"opensearch",search:query,limit:"5",namespace:"0",format:"json",origin:"*"}).forEach(([k,v])=>url.searchParams.set(k,v));
-  const data=await fetchJson(url.toString());
-  return (data[1]||[]).filter(value=>value&&value.toLowerCase()!==query.toLowerCase()).slice(0,3);
- }catch(error){return [];}
+ const clean=query.trim();
+ const attempts=[
+  async()=>{
+   const url=new URL("https://en.wikipedia.org/w/api.php");
+   Object.entries({action:"opensearch",search:clean,limit:"6",namespace:"0",format:"json",origin:"*"}).forEach(([k,v])=>url.searchParams.set(k,v));
+   const data=await fetchJson(url.toString());return data[1]||[];
+  },
+  async()=>{
+   const url=new URL("https://suggestqueries.google.com/complete/search");
+   Object.entries({client:"firefox",hl:"fr",q:clean}).forEach(([k,v])=>url.searchParams.set(k,v));
+   const data=await fetchJson(url.toString());return data[1]||[];
+  }
+ ];
+ const all=[];
+ for(const attempt of attempts){try{all.push(...await attempt())}catch(error){}}
+ const seen=new Set();
+ return all.filter(value=>{
+  const key=String(value).toLowerCase();
+  if(!value||key===clean.toLowerCase()||seen.has(key))return false;
+  seen.add(key);return true;
+ }).slice(0,5);
 }
 function showSpellingSuggestions(query,suggestions){
  if(!suggestions.length)return "";
@@ -780,10 +809,31 @@ async function searchCommons(q,mode){
   /* Chercher d'abord une page encyclopédique portant exactement le nom saisi.
      Cela évite de confondre un auteur avec ses personnages ou ses œuvres. */
   try{
+   let resolvedTitle=q;
+   /* Wikidata aide à retrouver le nom exact d'une personne même si la saisie comporte une faute. */
+   const wd=new URL("https://www.wikidata.org/w/api.php");
+   Object.entries({action:"wbsearchentities",search:q,language:"en",limit:"5",format:"json",origin:"*"}).forEach(([k,v])=>wd.searchParams.set(k,v));
+   try{
+    const wdData=await fetchJson(wd.toString());
+    const person=(wdData.search||[]).find(item=>(item.description||"").toLowerCase().match(/manga artist|manga author|comic artist|writer|illustrator|mangaka/));
+    if(person?.label)resolvedTitle=person.label;
+   }catch(error){}
    const wiki=new URL("https://en.wikipedia.org/w/api.php");
-   Object.entries({action:"query",titles:q,redirects:"1",prop:"pageimages|info",piprop:"thumbnail",pithumbsize:"640",inprop:"url",format:"json",origin:"*"}).forEach(([k,v])=>wiki.searchParams.set(k,v));
-   const wikiData=await fetchJson(wiki.toString());
-   const personPage=Object.values(wikiData.query?.pages||{}).find(page=>!page.missing&&page.thumbnail?.source);
+   Object.entries({action:"query",titles:resolvedTitle,redirects:"1",prop:"pageimages|info",piprop:"thumbnail",pithumbsize:"640",inprop:"url",format:"json",origin:"*"}).forEach(([k,v])=>wiki.searchParams.set(k,v));
+   let wikiData=await fetchJson(wiki.toString());
+   let personPage=Object.values(wikiData.query?.pages||{}).find(page=>!page.missing&&page.thumbnail?.source);
+   if(!personPage){
+    const search=new URL("https://en.wikipedia.org/w/api.php");
+    Object.entries({action:"query",list:"search",srsearch:q,srlimit:"5",format:"json",origin:"*"}).forEach(([k,v])=>search.searchParams.set(k,v));
+    const found=await fetchJson(search.toString());
+    const title=found.query?.search?.[0]?.title;
+    if(title){
+     const detail=new URL("https://en.wikipedia.org/w/api.php");
+     Object.entries({action:"query",titles:title,prop:"pageimages|info",piprop:"thumbnail",pithumbsize:"640",inprop:"url",format:"json",origin:"*"}).forEach(([k,v])=>detail.searchParams.set(k,v));
+     const detailData=await fetchJson(detail.toString());
+     personPage=Object.values(detailData.query?.pages||{}).find(page=>!page.missing&&page.thumbnail?.source);
+    }
+   }
    if(personPage){
     portrait='<h3 class="image-section-label">Image de la personne ou du sujet recherché</h3><article class="image-feature"><a href="'+escapeHtml(personPage.fullurl||"https://en.wikipedia.org")+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+escapeHtml(personPage.thumbnail.source)+'" alt="'+escapeHtml(personPage.title)+'"></a><div><h3>'+escapeHtml(personPage.title)+'</h3><p>Image issue de la page encyclopédique correspondante, et non d’une recherche sur ses personnages ou ses œuvres.</p><a href="'+escapeHtml(personPage.fullurl||"https://en.wikipedia.org")+'" target="_blank" rel="noopener noreferrer">Voir la source ↗</a></div></article>';
    }
