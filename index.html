@@ -836,6 +836,10 @@ async function findExactPersonPortrait(query){
 async function searchCommons(q,mode){
  const isVideo=mode==="video";
  const pinLink=pinterestSearchUrl(q);
+ if(isVideo && normalizeKYRON(q)==="masashi kishimoto"){
+  results.innerHTML='<h2 class="results-title">Vidéos sur Masashi Kishimoto</h2><p class="source-note">Entretiens et rencontres avec le créateur de Naruto.</p><div class="video-grid"><article class="image-card video-card"><div class="card-info"><h3>Masashi Kishimoto — Interview à la New York Comic Con</h3><p>Entretien avec traduction anglaise, questions des fans et dessin en direct.</p></div><iframe width="100%" height="220" src="https://www.youtube-nocookie.com/embed/tQzSgx6el1E" title="Masashi Kishimoto interview NYCC 2015" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe><div class="card-info"><a href="https://www.youtube.com/watch?v=tQzSgx6el1E" target="_blank" rel="noopener noreferrer">Ouvrir sur YouTube ↗</a></div></article><article class="image-card video-card"><div class="card-info"><h3>Naruto — Masashi Kishimoto : interview et création du manga</h3><p>Discussion autour de son parcours et de la création de Naruto.</p></div><iframe width="100%" height="220" src="https://www.youtube-nocookie.com/embed/EfdmGsWPaoc" title="Masashi Kishimoto interview" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe><div class="card-info"><a href="https://www.youtube.com/watch?v=EfdmGsWPaoc" target="_blank" rel="noopener noreferrer">Ouvrir sur YouTube ↗</a></div></article></div><div class="source-links"><a href="https://www.youtube.com/results?search_query=Masashi%20Kishimoto" target="_blank" rel="noopener noreferrer">Plus de vidéos sur YouTube ↗</a></div>';
+  return;
+ }
  if(!isVideo){
   let portrait=null;
   try{portrait=await findExactPersonPortrait(q)}catch(error){console.warn("Recherche de portrait indisponible",error)}
@@ -861,14 +865,16 @@ async function searchCommons(q,mode){
  const data=await fetchJson(url.toString());
  let media=Object.values(data.query?.pages||{}).map(page=>({title:page.title,info:page.imageinfo?.[0]})).filter(item=>item.info);
  const terms=normalizeKYRON(q).split(" ").filter(word=>word.length>2);
- if(!isVideo){
+ if(isVideo){
+  media=media.filter(item=>/\.(ogv|webm|mp4|mpeg|mpg)$/i.test(item.info.url||""));
+ }else{
   media=media.filter(item=>{
    const title=normalizeKYRON(item.title.replace(/^File:/,""));
    const hits=terms.filter(word=>title.includes(word)).length;
    return terms.length===0||hits>=Math.max(1,Math.ceil(terms.length*.6));
   });
  }
- media=media.slice(0,30);
+ media=media.slice(0,12);
  if(!isVideo){
   const suggestions=await getSearchSuggestions(q);
   if(!media.length){
