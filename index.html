@@ -855,74 +855,60 @@ async function findExactPersonPortrait(query){
 async function searchCommons(q,mode){
  const isVideo=mode==="video";
  const pinLink=pinterestSearchUrl(q);
- if(isVideo && normalizeKYRON(q)==="masashi kishimoto"){
-  results.innerHTML='<h2 class="results-title">Vidéos sur Masashi Kishimoto</h2><p class="source-note">Entretiens vérifiables avec le créateur de Naruto. Si le lecteur intégré ne démarre pas sur ton téléphone, touche « Regarder sur YouTube ».</p><div class="video-grid"><article class="image-card video-card"><div class="card-info"><h3>Interview — New York Comic Con 2015</h3><p>Kishimoto répond aux questions des fans et dessine Naruto et Jiraya pendant la rencontre.</p></div><a href="https://www.youtube.com/watch?v=tQzSgx6el1E" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="https://img.youtube.com/vi/tQzSgx6el1E/hqdefault.jpg" alt="Aperçu de l’interview de Masashi Kishimoto à la New York Comic Con"></a><div class="card-info"><a href="https://www.youtube.com/watch?v=tQzSgx6el1E" target="_blank" rel="noopener noreferrer">▶ Regarder sur YouTube ↗</a></div><iframe width="100%" height="220" src="https://www.youtube-nocookie.com/embed/tQzSgx6el1E" title="Masashi Kishimoto interview NYCC 2015" loading="lazy" allowfullscreen></iframe></article><article class="image-card video-card"><div class="card-info"><h3>Interview — son parcours et la création de Naruto</h3><p>Entretien sur ses quinze années de travail et son processus créatif.</p></div><a href="https://www.youtube.com/watch?v=EfdmGsWPaoc" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="https://img.youtube.com/vi/EfdmGsWPaoc/hqdefault.jpg" alt="Aperçu de l’interview de Masashi Kishimoto sur Naruto"></a><div class="card-info"><a href="https://www.youtube.com/watch?v=EfdmGsWPaoc" target="_blank" rel="noopener noreferrer">▶ Regarder sur YouTube ↗</a></div><iframe width="100%" height="220" src="https://www.youtube-nocookie.com/embed/EfdmGsWPaoc" title="Masashi Kishimoto interview about Naruto" loading="lazy" allowfullscreen></iframe></article></div><div class="source-links"><a href="https://www.viz.com/blog/posts/meet-the-creator-masashi-kishimoto-interview" target="_blank" rel="noopener noreferrer">Interview officielle VIZ ↗</a><a href="https://www.youtube.com/results?search_query=Masashi%20Kishimoto" target="_blank" rel="noopener noreferrer">Plus de vidéos sur YouTube ↗</a></div>';
-  return;
- }
+ const googleImages="https://www.google.com/search?tbm=isch&q="+encodeURIComponent(q);
+ const videoLinks='<div class="video-search-links"><a href="https://www.youtube.com/results?search_query='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">YouTube ↗</a><a href="https://vimeo.com/search?q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Vimeo ↗</a><a href="https://www.dailymotion.com/search/'+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Dailymotion ↗</a></div>';
+
  if(!isVideo){
-  let portrait=null;
-  try{portrait=await findExactPersonPortrait(q)}catch(error){console.warn("Recherche de portrait indisponible",error)}
-  if(portrait){
-   const suggestions=await getSearchSuggestions(q);
-   const kishimotoPhotos=normalizeKYRON(q)==="masashi kishimoto"?[
-    {src:"https://www.livreshebdo.fr/sites/default/files/assets/images/masashi_kishimoto.jpg",source:"https://www.livreshebdo.fr/article/78-avec-naruto-masashi-kishimoto-booste-les-emprunts-de-manga",credit:"Livres Hebdo"},
-    {src:"https://img.cinematoday.jp/a/X7zllktB2jgD/_size_r1200x630/_v_1444416629/main.jpg",source:"https://www.cinematoday.jp/news/N0077135",credit:"Cinema Today"},
-    {src:"https://contents.oricon.co.jp/upimg/news/20190513/2135317_201905130179906001557709210e.jpg",source:"https://www.oricon.co.jp/news/2135317/photo/7/",credit:"ORICON NEWS"},
-    {src:"https://kai-you.net/r/img_words/78570/c688x516/c2977091dde746b9e680d7f19034e686.png",source:"https://kai-you.net/word/%E5%B2%B8%E6%9C%AC%E6%96%89%E5%8F%B2",credit:"KAI-YOU"}
-   ]:[];
-   const portraitHtml=kishimotoPhotos.length
-    ? '<div class="image-grid">'+kishimotoPhotos.map(photo=>'<article class="image-card"><a href="'+photo.source+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" referrerpolicy="no-referrer" src="'+photo.src+'" alt="Photo de Masashi Kishimoto"></a><div class="card-info"><h3>Masashi Kishimoto</h3><p>Crédit / source : '+photo.credit+'</p><a href="'+photo.source+'" target="_blank" rel="noopener noreferrer">Consulter la source ↗</a></div></article>').join("")+'</div>'
-    : portrait.image
-     ? '<article class="image-feature"><a href="https://www.wikidata.org/wiki/'+encodeURIComponent(portrait.id)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+escapeHtml(portrait.image)+'" alt="Portrait de '+escapeHtml(portrait.label)+'"></a><div><h3>'+escapeHtml(portrait.label)+'</h3><p>'+escapeHtml(portrait.description||"Personnalité correspondant à la recherche.")+'</p><a href="https://www.wikidata.org/wiki/'+escapeHtml(portrait.id)+'" target="_blank" rel="noopener noreferrer">Vérifier la fiche et la source ↗</a></div></article>'
-     : '<div class="status">La personne « '+escapeHtml(portrait.label)+' » a été identifiée, mais aucune photographie n’est disponible dans la fiche consultée.</div>';
-   results.innerHTML='<h2 class="results-title">Images de : '+escapeHtml(portrait.label)+'</h2>'+showSpellingSuggestions(q,suggestions)+'<h3 class="image-section-label">Résultat de la personne recherchée</h3>'+portraitHtml+'<div class="source-links"><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent('"'+portrait.label+'" portrait')+'" target="_blank" rel="noopener noreferrer">Google Images — '+escapeHtml(portrait.label)+' ↗</a><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">Pinterest ↗</a></div><p class="source-note">KYRON n’ajoute pas ici des images de personnages ou d’œuvres à la place de la personne recherchée.</p>';
-   return;
-  }
- }
- const url=new URL("https://commons.wikimedia.org/w/api.php");
- const params={action:"query",generator:"search",gsrsearch:q,gsrnamespace:"6",gsrlimit:"20",prop:"imageinfo",iiprop:"url|extmetadata",iiurlwidth:"720",format:"json",origin:"*"};
- Object.entries(params).forEach(([key,value])=>url.searchParams.set(key,value));
- const data=await fetchJson(url.toString());
- let media=Object.values(data.query?.pages||{}).map(page=>({title:page.title,info:page.imageinfo?.[0]})).filter(item=>item.info);
- const terms=normalizeKYRON(q).split(" ").filter(word=>word.length>2);
- if(isVideo){
-  media=media.filter(item=>/\.(ogv|webm|mp4|mpeg|mpg)$/i.test(item.info.url||""));
- }else{
-  media=media.filter(item=>{
-   const title=normalizeKYRON(item.title.replace(/^File:/,""));
-   const hits=terms.filter(word=>title.includes(word)).length;
-   return terms.length===0||hits>=Math.max(1,Math.ceil(terms.length*.6));
-  });
- }
- media=media.slice(0,12);
- if(!isVideo){
+  const url=new URL("https://api.openverse.org/v1/images/");
+  url.searchParams.set("q",q);
+  url.searchParams.set("page_size","20");
+  url.searchParams.set("mature","false");
+  url.searchParams.set("filter_dead","true");
+  const data=await fetchJson(url.toString());
+  const images=(data.results||[]).filter(item=>item.thumbnail||item.url).slice(0,20);
   const suggestions=await getSearchSuggestions(q);
-  if(!media.length){
-   results.innerHTML='<h2 class="results-title">Images</h2><div class="status">Aucune image suffisamment proche de « '+escapeHtml(q)+' » n’a été trouvée dans la bibliothèque libre. KYRON préfère ne pas afficher des images sans rapport.</div>'+showSpellingSuggestions(q,suggestions)+'<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Chercher sur Pinterest ↗</a><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div>';
+  if(!images.length){
+   results.innerHTML='<h2 class="results-title">Images : '+escapeHtml(q)+'</h2><div class="status">Aucune image libre n’a été trouvée pour cette recherche. Essaie avec des mots plus simples ou consulte les moteurs ci-dessous.</div>'+showSpellingSuggestions(q,suggestions)+'<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Pinterest ↗</a><a href="'+googleImages+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div>';
    return;
   }
-  results.innerHTML='<h2 class="results-title">Images correspondant à : '+escapeHtml(q)+'</h2>'+showSpellingSuggestions(q,suggestions)+'<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Pinterest ↗</a><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div><p class="source-note">Résultats filtrés sur les mots du titre dans Wikimedia Commons. Vérifie la licence avant toute réutilisation.</p><div class="image-grid">'+media.map(item=>{
-   const meta=item.info.extmetadata||{};
-   const author=meta.Artist?.value?meta.Artist.value.replace(/<[^>]*>/g,""):"Auteur non indiqué";
-   const license=meta.LicenseShortName?.value||"Licence à vérifier";
-   const pageUrl=item.info.descriptionurl||item.info.url;
-   return '<article class="image-card"><a href="'+escapeHtml(pageUrl)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+escapeHtml(item.info.thumburl||item.info.url)+'" alt="'+escapeHtml(item.title)+'"></a><div class="card-info"><h3>'+escapeHtml(item.title.replace("File:",""))+'</h3><p>Crédit : '+escapeHtml(author)+'</p><p>Licence : '+escapeHtml(license)+'</p><a href="'+escapeHtml(pageUrl)+'" target="_blank" rel="noopener noreferrer">Source ↗</a></div></article>';
+  results.innerHTML='<h2 class="results-title">Images trouvées pour : '+escapeHtml(q)+'</h2>'+showSpellingSuggestions(q,suggestions)+'<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Pinterest ↗</a><a href="'+googleImages+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div><p class="source-note">Images issues d’Openverse, un moteur de médias sous licences ouvertes. Vérifie toujours la licence et les conditions de réutilisation sur la page source.</p><div class="image-grid">'+images.map(item=>{
+   const title=item.title||"Image sans titre";
+   const author=item.creator||"Auteur non indiqué";
+   const license=(item.license||"Licence à vérifier").toUpperCase()+(item.license_version?" "+item.license_version:"");
+   const source=item.foreign_landing_url||item.detail_url||item.url;
+   const image=item.thumbnail||item.url;
+   return '<article class="image-card"><a href="'+escapeHtml(source)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" referrerpolicy="no-referrer" src="'+escapeHtml(image)+'" alt="'+escapeHtml(title)+'"></a><div class="card-info"><h3>'+escapeHtml(title)+'</h3><p>Crédit : '+escapeHtml(author)+'</p><p>Licence : '+escapeHtml(license)+'</p><a href="'+escapeHtml(source)+'" target="_blank" rel="noopener noreferrer">Source et conditions ↗</a></div></article>';
   }).join("")+'</div>';
   return;
  }
- const videos=media.filter(item=>/\.(ogv|webm|mp4|mpeg|mpg)$/i.test(item.info.url||""));
- const videoLinks='<div class="video-search-links"><a href="https://www.youtube.com/results?search_query='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">YouTube ↗</a><a href="https://vimeo.com/search?q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Vimeo ↗</a><a href="https://www.dailymotion.com/search/'+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Dailymotion ↗</a></div>';
- if(!videos.length){
-  results.innerHTML='<h2 class="results-title">Vidéos</h2>'+videoLinks+'<div class="status">Aucune vidéo libre correspondant précisément à « '+escapeHtml(q)+' » n’a été trouvée dans Wikimedia Commons. Essaie les moteurs vidéo ci-dessus.</div>';
+
+ const term=q.replace(/["\\]/g," ").trim();
+ const archiveQuery='mediatype:movies AND (title:"'+term+'" OR subject:"'+term+'" OR description:"'+term+'")';
+ const archiveUrl=new URL("https://archive.org/advancedsearch.php");
+ archiveUrl.searchParams.set("q",archiveQuery);
+ ["identifier","title","creator","year","description"].forEach(field=>archiveUrl.searchParams.append("fl[]",field));
+ archiveUrl.searchParams.set("rows","12");
+ archiveUrl.searchParams.set("output","json");
+ let docs=[];
+ try{
+  const archiveData=await fetchJson(archiveUrl.toString());
+  docs=(archiveData.response?.docs||[]).filter(item=>item.identifier);
+ }catch(error){console.warn("Recherche vidéo Internet Archive indisponible",error)}
+ if(!docs.length){
+  results.innerHTML='<h2 class="results-title">Vidéos : '+escapeHtml(q)+'</h2>'+videoLinks+'<div class="status">Aucune vidéo intégrable n’a été trouvée dans la vidéothèque consultée pour cette recherche. Les liens ci-dessus ouvrent les résultats des plateformes vidéo.</div><p class="source-note">KYRON ne récupère pas les vidéos protégées depuis ces plateformes : tu peux les regarder directement sur leurs sites.</p>';
   return;
  }
- results.innerHTML='<h2 class="results-title">Vidéos libres trouvées</h2>'+videoLinks+'<p class="source-note">Les vidéos affichées proviennent de Wikimedia Commons.</p>'+videos.map(item=>{
-  const meta=item.info.extmetadata||{};
-  const license=meta.LicenseShortName?.value||"Licence à vérifier";
-  return '<article class="result video-card"><div style="width:100%"><h3>'+escapeHtml(item.title.replace("File:",""))+'</h3><video controls preload="metadata" playsinline src="'+escapeHtml(item.info.url)+'"></video><p>Licence : '+escapeHtml(license)+'</p><p><a href="'+escapeHtml(item.info.descriptionurl||item.info.url)+'" target="_blank" rel="noopener noreferrer">Voir la source et la licence ↗</a></p></div></article>';
- }).join("");
+ results.innerHTML='<h2 class="results-title">Vidéos trouvées pour : '+escapeHtml(q)+'</h2>'+videoLinks+'<p class="source-note">Résultats de la vidéothèque Internet Archive. La disponibilité du lecteur dépend de l’élément et de ses conditions d’accès.</p><div class="image-grid">'+docs.map(item=>{
+  const title=item.title||"Vidéo sans titre";
+  const creator=Array.isArray(item.creator)?item.creator.join(", "):(item.creator||"Créateur non indiqué");
+  const year=item.year||"Date non indiquée";
+  const description=Array.isArray(item.description)?item.description.join(" "):(item.description||"");
+  const shortDescription=description.replace(/<[^>]*>/g," ").replace(/\s+/g," ").slice(0,180);
+  const embed="https://archive.org/embed/"+encodeURIComponent(item.identifier);
+  const details="https://archive.org/details/"+encodeURIComponent(item.identifier);
+  return '<article class="image-card video-card"><iframe loading="lazy" title="'+escapeHtml(title)+'" src="'+embed+'" width="100%" height="220" frameborder="0" allowfullscreen></iframe><div class="card-info"><h3>'+escapeHtml(title)+'</h3><p>Créateur : '+escapeHtml(creator)+'</p><p>Année : '+escapeHtml(year)+'</p>'+(shortDescription?'<p>'+escapeHtml(shortDescription)+'</p>':'')+'<a href="'+details+'" target="_blank" rel="noopener noreferrer">Ouvrir la vidéo et ses informations ↗</a></div></article>';
+ }).join("")+'</div>';
 }
-
 document.querySelectorAll(".quick-searches button").forEach(button=>{
  button.addEventListener("click",()=>{queryInput.value=button.dataset.query||"";form.requestSubmit();});
 });
