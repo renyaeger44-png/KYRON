@@ -528,10 +528,15 @@ async function searchWeb(q){
  archiveUrl.searchParams.set("q",archiveQuery);
  ["identifier","title","creator","year","description"].forEach(field=>archiveUrl.searchParams.append("fl[]",field));
  archiveUrl.searchParams.set("rows","12");archiveUrl.searchParams.set("output","json");archiveUrl.searchParams.set("sort[]","downloads desc");
- const settled=await Promise.allSettled([fetchJson(url.toString()),fetchJson(archiveUrl.toString())]);
+ const crossrefUrl=new URL("https://api.crossref.org/works");
+ crossrefUrl.searchParams.set("query.bibliographic",q);
+ crossrefUrl.searchParams.set("rows","8");
+ crossrefUrl.searchParams.set("select","DOI,title,author,published,container-title,publisher,type,is-referenced-by-count");
+ const settled=await Promise.allSettled([fetchJson(url.toString()),fetchJson(archiveUrl.toString()),fetchJson(crossrefUrl.toString())]);
  const wikiData=settled[0].status==="fulfilled"?settled[0].value:{};
  const pages=Object.values(wikiData.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0));
  const archiveDocs=settled[1].status==="fulfilled"?(settled[1].value.response?.docs||[]):[];
+ const researchWorks=settled[2].status==="fulfilled"?(settled[2].value.message?.items||[]):[];
  const google="https://www.google.com/search?q="+encodeURIComponent(q);
  const bing="https://www.bing.com/search?q="+encodeURIComponent(q);
  const duck="https://duckduckgo.com/?q="+encodeURIComponent(q);
@@ -540,6 +545,17 @@ async function searchWeb(q){
  let html='<h2 class="results-title">Résultats Web : '+escapeHtml(q)+'</h2>'+links+showSpellingSuggestions(q,suggestions);
  if(pages.length){
   html+='<h3 class="results-title">Encyclopédie — Wikipédia</h3>'+pages.map(page=>'<article class="result">'+(page.thumbnail?.source?'<img loading="lazy" src="'+escapeHtml(page.thumbnail.source)+'" alt="">':'')+'<div><h3>'+escapeHtml(page.title)+'</h3><p>'+escapeHtml(page.extract||"Résumé indisponible.")+'</p><a href="'+escapeHtml(page.fullurl||"https://fr.wikipedia.org")+'" target="_blank" rel="noopener noreferrer">Lire la page ↗</a></div></article>').join("");
+ }
+ if(researchWorks.length){
+  html+='<h3 class="results-title">Recherche scientifique — Crossref</h3>'+researchWorks.filter(item=>item.DOI&&item.title?.[0]).map(item=>{
+   const title=item.title[0];
+   const authors=(item.author||[]).slice(0,4).map(person=>[person.given,person.family].filter(Boolean).join(" ")).filter(Boolean).join(", ")||"Auteurs non indiqués";
+   const journal=(item["container-title"]||[])[0]||item.publisher||"Publication non précisée";
+   const dateParts=item.published?.["date-parts"]?.[0]||[];
+   const year=dateParts[0]||"Date non indiquée";
+   const doiUrl="https://doi.org/"+encodeURIComponent(item.DOI);
+   return '<article class="result"><div><h3>'+escapeHtml(title)+'</h3><p>'+escapeHtml(authors)+'</p><p>'+escapeHtml(journal)+' · '+escapeHtml(String(year))+'</p><a href="'+doiUrl+'" target="_blank" rel="noopener noreferrer">Consulter la référence (DOI) ↗</a></div></article>';
+  }).join("");
  }
  if(archiveDocs.length){
   html+='<h3 class="results-title">Documents et archives publiques — Internet Archive</h3>'+archiveDocs.filter(item=>item.identifier).map(item=>{
@@ -552,8 +568,8 @@ async function searchWeb(q){
    return '<article class="result"><div><h3>'+escapeHtml(title)+'</h3><p>Auteur : '+escapeHtml(creator)+' · '+escapeHtml(year)+'</p>'+(summary?'<p>'+escapeHtml(summary)+'</p>':'')+'<a href="'+details+'" target="_blank" rel="noopener noreferrer">Consulter la source ↗</a></div></article>';
   }).join("");
  }
- if(!pages.length&&!archiveDocs.length) html+='<div class="status">Aucun résultat récupérable depuis les catalogues intégrés pour cette recherche. Essaie les moteurs externes ci-dessus.</div>';
- html+='<p class="source-note">KYRON rassemble ici des résultats de Wikipédia et des documents publics d’Internet Archive. Google, Bing et DuckDuckGo ouvrent leurs propres résultats. Certains sites exigent une consultation sur leur plateforme ; KYRON ne contourne pas les accès, abonnements ou protections.</p>';
+ if(!pages.length&&!archiveDocs.length&&!researchWorks.length) html+='<div class="status">Aucun résultat récupérable depuis les catalogues intégrés pour cette recherche. Essaie les moteurs externes ci-dessus.</div>';
+ html+='<p class="source-note">KYRON rassemble des résultats de Wikipédia, d’Internet Archive et des références scientifiques Crossref. Les références scientifiques décrivent des publications : leur texte intégral peut rester payant ou protégé. Google, Bing et DuckDuckGo ouvrent leurs propres résultats. Les services externes peuvent être temporairement indisponibles.</p>';
  results.innerHTML=html;
 }
 /* RÉSUMÉS FRANÇAIS — SYNOPSIS D'ANIMÉS */
