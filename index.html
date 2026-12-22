@@ -496,21 +496,27 @@ results.addEventListener("click",event=>{
 
 async function searchWeb(q){
  const url=new URL("https://fr.wikipedia.org/w/api.php");
- const params={action:"query",generator:"search",gsrsearch:q,gsrnamespace:"0",gsrlimit:"10",prop:"extracts|pageimages|info",exintro:"1",explaintext:"1",exsentences:"3",piprop:"thumbnail",pithumbsize:"480",inprop:"url",format:"json",origin:"*"};
+ const params={action:"query",generator:"search",gsrsearch:'intitle:"'+q.replace(/["\\]/g," ")+'"',gsrnamespace:"0",gsrlimit:"8",prop:"extracts|pageimages|info",exintro:"1",explaintext:"1",exsentences:"3",piprop:"thumbnail",pithumbsize:"480",inprop:"url",format:"json",origin:"*"};
  Object.entries(params).forEach(([key,value])=>url.searchParams.set(key,value));
- const [data]=await Promise.all([fetchJson(url.toString())]);
- const pages=Object.values(data.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0));
+ const data=await fetchJson(url.toString());
+ let pages=Object.values(data.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0));
+ /* Prioriser les titres qui correspondent réellement à la recherche. */
+ const norm=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+ const wanted=norm(q);
+ pages=pages.filter(page=>{
+  const title=norm(page.title);
+  return title===wanted || title.includes(wanted) || wanted.split(" ").filter(Boolean).every(word=>title.includes(word));
+ }).slice(0,6);
  const google="https://www.google.com/search?q="+encodeURIComponent(q);
  const bing="https://www.bing.com/search?q="+encodeURIComponent(q);
  const duck="https://duckduckgo.com/?q="+encodeURIComponent(q);
  const links='<div class="web-tools"><a href="'+google+'" target="_blank" rel="noopener noreferrer">Google ↗</a><a href="'+bing+'" target="_blank" rel="noopener noreferrer">Bing ↗</a><a href="'+duck+'" target="_blank" rel="noopener noreferrer">DuckDuckGo ↗</a></div>';
+ const suggestions=await getSearchSuggestions(q);
  if(!pages.length){
-  const suggestions=await getSearchSuggestions(q);
-  results.innerHTML='<h2 class="results-title">Recherche Web</h2>'+links+'<div class="status">Aucun article encyclopédique trouvé pour « '+escapeHtml(q)+' ».</div>'+showSpellingSuggestions(q,suggestions);
+  results.innerHTML='<h2 class="results-title">Recherche Web</h2>'+links+'<div class="status">Aucun article dont le titre correspond précisément à « '+escapeHtml(q)+' » n’a été trouvé dans Wikipédia. Essaie une autre formulation ou utilise un moteur Web.</div>'+showSpellingSuggestions(q,suggestions);
   return;
  }
- const suggestions=await getSearchSuggestions(q);
- results.innerHTML='<h2 class="results-title">Résultats encyclopédiques</h2>'+links+showSpellingSuggestions(q,suggestions)+'<p class="source-note">Les fiches ci-dessous proviennent de Wikipédia. Pour élargir la recherche au Web entier, utilise les moteurs ci-dessus.</p>'+pages.map(page=>'<article class="result">'+(page.thumbnail?.source?'<img loading="lazy" src="'+escapeHtml(page.thumbnail.source)+'" alt="">':'')+'<div><h3>'+escapeHtml(page.title)+'</h3><p>'+escapeHtml(page.extract||"Résumé indisponible.")+'</p><a href="'+escapeHtml(page.fullurl||"https://fr.wikipedia.org")+'" target="_blank" rel="noopener noreferrer">Lire l’article ↗</a></div></article>').join("");
+ results.innerHTML='<h2 class="results-title">Résultats correspondant à la recherche</h2>'+links+showSpellingSuggestions(q,suggestions)+'<p class="source-note">KYRON privilégie ici les pages dont le titre correspond à ta recherche afin d’éviter de mélanger une personne avec ses personnages ou ses œuvres.</p>'+pages.map(page=>'<article class="result">'+(page.thumbnail?.source?'<img loading="lazy" src="'+escapeHtml(page.thumbnail.source)+'" alt="">':'')+'<div><h3>'+escapeHtml(page.title)+'</h3><p>'+escapeHtml(page.extract||"Résumé indisponible.")+'</p><a href="'+escapeHtml(page.fullurl||"https://fr.wikipedia.org")+'" target="_blank" rel="noopener noreferrer">Lire l’article ↗</a></div></article>').join("");
 }
 
 /* RÉSUMÉS FRANÇAIS — SYNOPSIS D'ANIMÉS */
@@ -795,68 +801,78 @@ async function searchPinterest(q){
  const url=pinterestSearchUrl(q);
  results.innerHTML='<h2 class="results-title">Pinterest</h2><div class="status">Pinterest protège ses résultats derrière ses propres services. KYRON ne copie pas ses images : ouvre la recherche officielle pour consulter les épingles et leurs créateurs.</div><div class="source-links"><a href="'+url+'" target="_blank" rel="noopener noreferrer">📌 Voir les épingles Pinterest ↗</a></div><p class="source-note">Tu peux ouvrir une épingle, consulter sa source et enregistrer tes inspirations directement dans Pinterest.</p>';
 }
+function normalizeKYRON(value){
+ return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+}
+async function findExactPersonPortrait(query){
+ const wd=new URL("https://www.wikidata.org/w/api.php");
+ Object.entries({action:"wbsearchentities",search:query,language:"en",uselang:"en",limit:"8",format:"json",origin:"*"}).forEach(([k,v])=>wd.searchParams.set(k,v));
+ const found=await fetchJson(wd.toString());
+ const wanted=normalizeKYRON(query);
+ const candidates=(found.search||[]).map(item=>{
+  const label=normalizeKYRON(item.label);
+  const description=String(item.description||"").toLowerCase();
+  const exact=label===wanted;
+  const contains=label.includes(wanted)||wanted.split(" ").filter(Boolean).every(word=>label.includes(word));
+  const person=/(human|manga artist|mangaka|comic artist|writer|illustrator|artist|author|film director|actor|actress|musician|photographer|politician|athlete)/i.test(description);
+  return {...item,exact,contains,person};
+ }).filter(item=>item.person&&(item.exact||item.contains)).sort((a,b)=>(b.exact-a.exact)||(b.contains-a.contains));
+ const match=candidates[0];
+ if(!match)return null;
+ const entityUrl=new URL("https://www.wikidata.org/w/api.php");
+ Object.entries({action:"wbgetentities",ids:match.id,props:"claims|labels",languages:"en",format:"json",origin:"*"}).forEach(([k,v])=>entityUrl.searchParams.set(k,v));
+ const entityData=await fetchJson(entityUrl.toString());
+ const entity=entityData.entities?.[match.id];
+ const imageName=entity?.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
+ if(!imageName)return {label:match.label,id:match.id,description:match.description,image:""};
+ const image="https://commons.wikimedia.org/wiki/Special:FilePath/"+encodeURIComponent(imageName)+"?width=720";
+ return {label:match.label,id:match.id,description:match.description,image};
+}
 async function searchCommons(q,mode){
  const isVideo=mode==="video";
- const url=new URL("https://commons.wikimedia.org/w/api.php");
- const params={action:"query",generator:"search",gsrsearch:isVideo?q+" filetype:video":q,gsrnamespace:"6",gsrlimit:"16",prop:"imageinfo",iiprop:"url|extmetadata",iiurlwidth:"720",format:"json",origin:"*"};
- Object.entries(params).forEach(([key,value])=>url.searchParams.set(key,value));
- const data=await fetchJson(url.toString());
- const pages=Object.values(data.query?.pages||{});
- const media=pages.map(page=>({title:page.title,info:page.imageinfo?.[0]})).filter(item=>item.info);
+ const pinLink=pinterestSearchUrl(q);
  if(!isVideo){
-  const pinLink=pinterestSearchUrl(q);
-  let portrait="";
-  /* Chercher d'abord une page encyclopédique portant exactement le nom saisi.
-     Cela évite de confondre un auteur avec ses personnages ou ses œuvres. */
-  try{
-   let resolvedTitle=q;
-   /* Wikidata aide à retrouver le nom exact d'une personne même si la saisie comporte une faute. */
-   const wd=new URL("https://www.wikidata.org/w/api.php");
-   Object.entries({action:"wbsearchentities",search:q,language:"en",limit:"5",format:"json",origin:"*"}).forEach(([k,v])=>wd.searchParams.set(k,v));
-   try{
-    const wdData=await fetchJson(wd.toString());
-    const person=(wdData.search||[]).find(item=>(item.description||"").toLowerCase().match(/manga artist|manga author|comic artist|writer|illustrator|mangaka/));
-    if(person?.label)resolvedTitle=person.label;
-   }catch(error){}
-   const wiki=new URL("https://en.wikipedia.org/w/api.php");
-   Object.entries({action:"query",titles:resolvedTitle,redirects:"1",prop:"pageimages|info",piprop:"thumbnail",pithumbsize:"640",inprop:"url",format:"json",origin:"*"}).forEach(([k,v])=>wiki.searchParams.set(k,v));
-   let wikiData=await fetchJson(wiki.toString());
-   let personPage=Object.values(wikiData.query?.pages||{}).find(page=>!page.missing&&page.thumbnail?.source);
-   if(!personPage){
-    const search=new URL("https://en.wikipedia.org/w/api.php");
-    Object.entries({action:"query",list:"search",srsearch:q,srlimit:"5",format:"json",origin:"*"}).forEach(([k,v])=>search.searchParams.set(k,v));
-    const found=await fetchJson(search.toString());
-    const title=found.query?.search?.[0]?.title;
-    if(title){
-     const detail=new URL("https://en.wikipedia.org/w/api.php");
-     Object.entries({action:"query",titles:title,prop:"pageimages|info",piprop:"thumbnail",pithumbsize:"640",inprop:"url",format:"json",origin:"*"}).forEach(([k,v])=>detail.searchParams.set(k,v));
-     const detailData=await fetchJson(detail.toString());
-     personPage=Object.values(detailData.query?.pages||{}).find(page=>!page.missing&&page.thumbnail?.source);
-    }
-   }
-   if(personPage){
-    portrait='<h3 class="image-section-label">Image de la personne ou du sujet recherché</h3><article class="image-feature"><a href="'+escapeHtml(personPage.fullurl||"https://en.wikipedia.org")+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+escapeHtml(personPage.thumbnail.source)+'" alt="'+escapeHtml(personPage.title)+'"></a><div><h3>'+escapeHtml(personPage.title)+'</h3><p>Image issue de la page encyclopédique correspondante, et non d’une recherche sur ses personnages ou ses œuvres.</p><a href="'+escapeHtml(personPage.fullurl||"https://en.wikipedia.org")+'" target="_blank" rel="noopener noreferrer">Voir la source ↗</a></div></article>';
-   }
-  }catch(error){console.warn("Portrait encyclopédique indisponible",error);}
-  if(!media.length){
+  let portrait=null;
+  try{portrait=await findExactPersonPortrait(q)}catch(error){console.warn("Recherche de portrait indisponible",error)}
+  if(portrait){
    const suggestions=await getSearchSuggestions(q);
-   results.innerHTML='<h2 class="results-title">Images</h2>'+portrait+'<div class="status">Aucune image correspondante trouvée dans la bibliothèque libre.</div>'+showSpellingSuggestions(q,suggestions)+'<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Chercher sur Pinterest ↗</a><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div>';
+   const portraitHtml=portrait.image
+    ? '<article class="image-feature"><a href="https://www.wikidata.org/wiki/'+encodeURIComponent(portrait.id)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+escapeHtml(portrait.image)+'" alt="Portrait de '+escapeHtml(portrait.label)+'"></a><div><h3>'+escapeHtml(portrait.label)+'</h3><p>'+escapeHtml(portrait.description||"Personnalité correspondant à la recherche.")+'</p><a href="https://www.wikidata.org/wiki/'+escapeHtml(portrait.id)+'" target="_blank" rel="noopener noreferrer">Vérifier la fiche et la source ↗</a></div></article>'
+    : '<div class="status">La personne « '+escapeHtml(portrait.label)+' » a été identifiée, mais aucune photographie libre n’est enregistrée dans sa fiche Wikidata.</div>';
+   results.innerHTML='<h2 class="results-title">Images de : '+escapeHtml(portrait.label)+'</h2>'+showSpellingSuggestions(q,suggestions)+'<h3 class="image-section-label">Résultat de la personne recherchée</h3>'+portraitHtml+'<div class="source-links"><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent('"'+portrait.label+'" portrait')+'" target="_blank" rel="noopener noreferrer">Google Images — '+escapeHtml(portrait.label)+' ↗</a><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">Pinterest ↗</a></div><p class="source-note">KYRON n’ajoute pas ici des images de personnages ou d’œuvres à la place de la personne recherchée.</p>';
    return;
   }
+ }
+ const url=new URL("https://commons.wikimedia.org/w/api.php");
+ const params={action:"query",generator:"search",gsrsearch:isVideo?q+" filetype:video":q,gsrnamespace:"6",gsrlimit:"20",prop:"imageinfo",iiprop:"url|extmetadata",iiurlwidth:"720",format:"json",origin:"*"};
+ Object.entries(params).forEach(([key,value])=>url.searchParams.set(key,value));
+ const data=await fetchJson(url.toString());
+ let media=Object.values(data.query?.pages||{}).map(page=>({title:page.title,info:page.imageinfo?.[0]})).filter(item=>item.info);
+ const terms=normalizeKYRON(q).split(" ").filter(word=>word.length>2);
+ media=media.filter(item=>{
+  const title=normalizeKYRON(item.title.replace(/^File:/,""));
+  const hits=terms.filter(word=>title.includes(word)).length;
+  return terms.length===0||hits>=Math.max(1,Math.ceil(terms.length*.6));
+ }).slice(0,12);
+ if(!isVideo){
   const suggestions=await getSearchSuggestions(q);
-  results.innerHTML='<h2 class="results-title">Images trouvées pour : '+escapeHtml(q)+'</h2>'+showSpellingSuggestions(q,suggestions)+portrait+'<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Voir aussi sur Pinterest ↗</a><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div><h3 class="image-section-label">Autres images associées</h3><p class="source-note">Les images ci-dessous viennent de Wikimedia Commons. Vérifie la licence avant toute réutilisation.</p><div class="image-grid">'+media.map(item=>{
+  if(!media.length){
+   results.innerHTML='<h2 class="results-title">Images</h2><div class="status">Aucune image suffisamment proche de « '+escapeHtml(q)+' » n’a été trouvée dans la bibliothèque libre. KYRON préfère ne pas afficher des images sans rapport.</div>'+showSpellingSuggestions(q,suggestions)+'<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Chercher sur Pinterest ↗</a><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div>';
+   return;
+  }
+  results.innerHTML='<h2 class="results-title">Images correspondant à : '+escapeHtml(q)+'</h2>'+showSpellingSuggestions(q,suggestions)+'<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Pinterest ↗</a><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div><p class="source-note">Résultats filtrés sur les mots du titre dans Wikimedia Commons. Vérifie la licence avant toute réutilisation.</p><div class="image-grid">'+media.map(item=>{
    const meta=item.info.extmetadata||{};
    const author=meta.Artist?.value?meta.Artist.value.replace(/<[^>]*>/g,""):"Auteur non indiqué";
    const license=meta.LicenseShortName?.value||"Licence à vérifier";
    const pageUrl=item.info.descriptionurl||item.info.url;
-   return '<article class="image-card"><a href="'+escapeHtml(pageUrl)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+escapeHtml(item.info.thumburl||item.info.url)+'" alt="'+escapeHtml(item.title)+'"></a><div class="card-info"><h3>'+escapeHtml(item.title.replace("File:",""))+'</h3><p>Crédit : '+escapeHtml(author)+'</p><p>Licence : '+escapeHtml(license)+'</p><a href="'+escapeHtml(pageUrl)+'" target="_blank" rel="noopener noreferrer">Source ↗</a><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">Pinterest ↗</a></div></article>';
+   return '<article class="image-card"><a href="'+escapeHtml(pageUrl)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+escapeHtml(item.info.thumburl||item.info.url)+'" alt="'+escapeHtml(item.title)+'"></a><div class="card-info"><h3>'+escapeHtml(item.title.replace("File:",""))+'</h3><p>Crédit : '+escapeHtml(author)+'</p><p>Licence : '+escapeHtml(license)+'</p><a href="'+escapeHtml(pageUrl)+'" target="_blank" rel="noopener noreferrer">Source ↗</a></div></article>';
   }).join("")+'</div>';
   return;
  }
  const videos=media.filter(item=>/\.(ogv|webm|mp4|mpeg|mpg)$/i.test(item.info.url||""));
  const videoLinks='<div class="video-search-links"><a href="https://www.youtube.com/results?search_query='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">YouTube ↗</a><a href="https://vimeo.com/search?q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Vimeo ↗</a><a href="https://www.dailymotion.com/search/'+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Dailymotion ↗</a></div>';
  if(!videos.length){
-  results.innerHTML='<h2 class="results-title">Vidéos</h2>'+videoLinks+'<div class="status">Aucune vidéo libre trouvée sur Wikimedia Commons.</div>';
+  results.innerHTML='<h2 class="results-title">Vidéos</h2>'+videoLinks+'<div class="status">Aucune vidéo libre correspondant précisément à « '+escapeHtml(q)+' » n’a été trouvée dans Wikimedia Commons. Essaie les moteurs vidéo ci-dessus.</div>';
   return;
  }
  results.innerHTML='<h2 class="results-title">Vidéos libres trouvées</h2>'+videoLinks+'<p class="source-note">Les vidéos affichées proviennent de Wikimedia Commons.</p>'+videos.map(item=>{
