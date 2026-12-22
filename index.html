@@ -208,6 +208,19 @@ footer{
 .manga-card-actions a{background:#203653;color:#dce8fa}
 @media(max-width:560px){.manga-reader-panel{padding:4px}.manga-reader-box{padding:7px}.manga-reader-frame{height:78vh}}
 
+/* BIBLIOTHÈQUE LOCALE PDF / CBZ */
+.manga-upload-box{margin:18px 0;padding:16px;background:#121f33;border:1px solid #30415d;border-radius:14px;text-align:left}
+.manga-upload-box h3{margin:0 0 8px;font-size:17px}
+.manga-upload-box p{color:#b3c2d8;font-size:13px;line-height:1.5}
+.manga-upload-box input{display:block;width:100%;margin:12px 0;color:#dce8fa;font-size:14px}
+.manga-upload-box button,.manga-page-tools button{background:#2878ed;color:#fff;border:0;border-radius:9px;padding:10px 12px;font-weight:bold}
+.manga-page-tools{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.manga-page-tools span{color:#dce8fa;font-size:13px}
+.manga-image-stage{height:74vh;overflow:auto;background:#080d16;border-radius:10px;text-align:center}
+.manga-image-stage img{max-width:100%;height:auto;display:block;margin:0 auto}
+.manga-reader-frame.local-hidden{display:none}
+@media(max-width:560px){.manga-upload-box{padding:12px}.manga-image-stage{height:70vh}.manga-page-tools button{padding:9px;font-size:12px}}
+
 /* LECTEUR EBOOK KYRON */
 .book-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .book-actions button,.book-actions a,.reader-close,.download-list a{
@@ -313,8 +326,16 @@ footer{
     <button type="button" class="manga-reader-close" id="closeMangaReader">Fermer ✕</button>
    </div>
    <p id="mangaReaderLicense" class="manga-license"></p>
+   <div id="mangaLocalControls" class="manga-local-controls" hidden>
+    <div class="manga-page-tools">
+     <button type="button" id="mangaPrevPage">← Précédente</button>
+     <span id="mangaPageCount">Page 0 / 0</span>
+     <button type="button" id="mangaNextPage">Suivante →</button>
+    </div>
+    <div id="mangaImageStage" class="manga-image-stage"><img id="mangaPageImage" alt="Planche de manga"/></div>
+   </div>
    <iframe id="mangaReaderFrame" class="manga-reader-frame" title="Lecteur de scans autorisés" allow="fullscreen" referrerpolicy="no-referrer"></iframe>
-   <p class="note">Le document reste hébergé par sa bibliothèque d'origine. Respecte les conditions de sa licence.</p>
+   <p class="note">Les fichiers personnels restent sur ton appareil : KYRON ne les envoie pas sur un serveur.</p>
   </div>
  </section>
 
@@ -330,6 +351,7 @@ footer{
  KYRON © 2026 — Chaque problème mérite une solution.
 </footer>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 
 let type = "web";
@@ -633,33 +655,146 @@ results.addEventListener("click",event=>{
  openEbookReader(button.dataset.readTitle,button.dataset.readId);
 });
 
-/* MANGAS ET SCANS — LECTEUR INTÉGRÉ POUR ŒUVRES AUTORISÉES */
+/* MANGAS ET SCANS — SOURCES AUTORISÉES ET LECTEUR LOCAL */
 const mangaItems = new Map();
+let localMangaPages=[];
+let localMangaIndex=0;
+let localMangaZip=null;
+let localMangaObjectUrls=[];
 function allowedMangaLicense(value){
  const license=String(value||"").toLowerCase();
  return license.includes("creativecommons.org/publicdomain/") ||
   license.includes("creativecommons.org/licenses/by/") ||
   license.includes("creativecommons.org/licenses/by-sa/");
 }
+function renderMangaUpload(){
+ return '<section class="manga-upload-box"><h3>📂 Lire tes propres mangas dans KYRON</h3>'+
+  '<p>Sélectionne un fichier PDF, CBZ ou plusieurs images JPG, PNG ou WEBP depuis ton téléphone. Les fichiers restent sur ton appareil et ne sont pas publiés.</p>'+
+  '<input id="mangaLocalFile" type="file" accept=".pdf,.cbz,.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp,application/pdf" multiple>'+
+  '<p>Formats pris en charge : PDF, CBZ et images. Les fichiers CBR ne sont pas encore pris en charge.</p></section>';
+}
+function releaseLocalMangaUrls(){
+ localMangaObjectUrls.forEach(url=>URL.revokeObjectURL(url));
+ localMangaObjectUrls=[];
+}
+function showLocalMangaReader(title){
+ const panel=document.getElementById("mangaReader");
+ document.getElementById("mangaReaderTitle").textContent=title;
+ document.getElementById("mangaReaderLicense").textContent="Lecture locale — fichier conservé sur ton appareil.";
+ document.getElementById("mangaReaderFrame").classList.add("local-hidden");
+ document.getElementById("mangaReaderFrame").src="about:blank";
+ document.getElementById("mangaLocalControls").hidden=false;
+ panel.classList.add("open");
+ document.body.style.overflow="hidden";
+}
+async function displayLocalMangaPage(){
+ const img=document.getElementById("mangaPageImage");
+ const count=document.getElementById("mangaPageCount");
+ if(!localMangaPages.length)return;
+ const page=localMangaPages[localMangaIndex];
+ if(page.type==="zip"){
+  const blob=await page.entry.async("blob");
+  const url=URL.createObjectURL(blob);
+  localMangaObjectUrls.push(url);
+  img.src=url;
+ }else{
+  img.src=page.url;
+ }
+ img.alt="Planche "+(localMangaIndex+1);
+ count.textContent="Page "+(localMangaIndex+1)+" / "+localMangaPages.length;
+ document.getElementById("mangaPrevPage").disabled=localMangaIndex===0;
+ document.getElementById("mangaNextPage").disabled=localMangaIndex===localMangaPages.length-1;
+ document.getElementById("mangaImageStage").scrollTop=0;
+}
+async function openLocalMangaFile(fileList){
+ const files=Array.from(fileList||[]);
+ if(!files.length)return;
+ releaseLocalMangaUrls();
+ localMangaPages=[];
+ localMangaZip=null;
+ const first=files[0];
+ const ext=first.name.split(".").pop().toLowerCase();
+ const frame=document.getElementById("mangaReaderFrame");
+ document.getElementById("mangaLocalControls").hidden=true;
+ frame.classList.remove("local-hidden");
+ document.getElementById("mangaPageImage").removeAttribute("src");
+ if(ext==="pdf" && files.length===1){
+  const url=URL.createObjectURL(first);
+  localMangaObjectUrls.push(url);
+  document.getElementById("mangaReaderTitle").textContent=first.name;
+  document.getElementById("mangaReaderLicense").textContent="PDF local — fichier conservé sur ton appareil.";
+  frame.src=url;
+  document.getElementById("mangaLocalControls").hidden=true;
+  document.getElementById("mangaReader").classList.add("open");
+  document.body.style.overflow="hidden";
+  return;
+ }
+ if(ext==="cbz" && files.length===1){
+  if(typeof JSZip==="undefined"){showStatus("Le module de lecture CBZ n’a pas pu se charger. Vérifie ta connexion puis réessaie.");return;}
+  try{
+   const zip=await JSZip.loadAsync(first);
+   localMangaZip=zip;
+   const entries=Object.values(zip.files).filter(entry=>!entry.dir&&/\.(jpe?g|png|webp|gif)$/i.test(entry.name)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"}));
+   if(!entries.length){showStatus("Ce fichier CBZ ne contient aucune image reconnue.");return;}
+   localMangaPages=entries.map(entry=>({type:"zip",entry}));
+  }catch(error){showStatus("Impossible de lire ce fichier CBZ. Vérifie qu’il n’est pas endommagé.");return;}
+ }else if(files.every(file=>/\.(jpe?g|png|webp|gif)$/i.test(file.name))){
+  files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"}));
+  localMangaPages=files.map(file=>{
+   const url=URL.createObjectURL(file);
+   localMangaObjectUrls.push(url);
+   return {type:"image",url};
+  });
+ }else{
+  showStatus("Choisis un seul fichier PDF ou CBZ, ou sélectionne uniquement des images JPG, PNG ou WEBP.");
+  return;
+ }
+ showLocalMangaReader(first.name);
+ await displayLocalMangaPage();
+}
+document.addEventListener("change",event=>{
+ if(event.target.id==="mangaLocalFile") openLocalMangaFile(event.target.files);
+});
+document.getElementById("mangaPrevPage").addEventListener("click",async()=>{
+ if(localMangaIndex>0){localMangaIndex--;await displayLocalMangaPage();}
+});
+document.getElementById("mangaNextPage").addEventListener("click",async()=>{
+ if(localMangaIndex<localMangaPages.length-1){localMangaIndex++;await displayLocalMangaPage();}
+});
 function openMangaReader(identifier,title,license){
  const panel=document.getElementById("mangaReader");
  document.getElementById("mangaReaderTitle").textContent=title||"Lecture du manga";
  document.getElementById("mangaReaderLicense").textContent="Licence déclarée : "+license+" — respecte les conditions de cette licence.";
- document.getElementById("mangaReaderFrame").src="https://archive.org/embed/"+encodeURIComponent(identifier);
+ document.getElementById("mangaLocalControls").hidden=true;
+ const frame=document.getElementById("mangaReaderFrame");
+ frame.classList.remove("local-hidden");
+ frame.src="https://archive.org/embed/"+encodeURIComponent(identifier);
  panel.classList.add("open");
  document.body.style.overflow="hidden";
 }
 function closeMangaReader(){
  document.getElementById("mangaReader").classList.remove("open");
  document.getElementById("mangaReaderFrame").src="about:blank";
+ document.getElementById("mangaReaderFrame").classList.remove("local-hidden");
+ document.getElementById("mangaLocalControls").hidden=true;
+ document.getElementById("mangaPageImage").removeAttribute("src");
+ releaseLocalMangaUrls();
+ localMangaPages=[];
+ localMangaIndex=0;
  document.body.style.overflow="";
 }
 document.getElementById("closeMangaReader").addEventListener("click",closeMangaReader);
 document.getElementById("mangaReader").addEventListener("click",event=>{
- if(event.target.id==="mangaReader") closeMangaReader();
+ if(event.target.id==="mangaReader")closeMangaReader();
 });
 document.addEventListener("keydown",event=>{
- if(event.key==="Escape") closeMangaReader();
+ if(event.key==="Escape")closeMangaReader();
+ if(event.key==="ArrowRight"&&document.getElementById("mangaLocalControls").hidden===false){
+  if(localMangaIndex<localMangaPages.length-1){localMangaIndex++;displayLocalMangaPage();}
+ }
+ if(event.key==="ArrowLeft"&&document.getElementById("mangaLocalControls").hidden===false){
+  if(localMangaIndex>0){localMangaIndex--;displayLocalMangaPage();}
+ }
 });
 async function searchManga(q){
  const term=q.replace(/["\\]/g," ").trim();
@@ -669,34 +804,38 @@ async function searchManga(q){
  ["identifier","title","creator","year"].forEach(field=>url.searchParams.append("fl[]",field));
  url.searchParams.set("rows","15");
  url.searchParams.set("output","json");
- const data=await fetchJson(url.toString());
- const docs=(data.response?.docs||[]).filter(item=>item.identifier);
- if(!docs.length){
-  results.innerHTML='<h2 class="results-title">Mangas & scans</h2><div class="status">Aucun document trouvé pour « '+escapeHtml(q)+' ». Essaie un titre plus court ou consulte les bibliothèques officielles.</div><div class="book-actions"><a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus ↗</a><a href="https://www.webtoons.com/fr/" target="_blank" rel="noopener noreferrer">WEBTOON ↗</a></div>';
-  return;
+ results.innerHTML='<h2 class="results-title">Mangas & scans</h2>'+renderMangaUpload()+'<div class="status">Recherche de documents autorisés…</div>';
+ try{
+  const data=await fetchJson(url.toString());
+  const docs=(data.response?.docs||[]).filter(item=>item.identifier);
+  if(!docs.length){
+   results.innerHTML='<h2 class="results-title">Mangas & scans</h2>'+renderMangaUpload()+'<div class="status">Aucun document public trouvé pour « '+escapeHtml(q)+' ». Tu peux tout de même lire tes propres fichiers ici.</div><div class="book-actions"><a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus ↗</a><a href="https://www.webtoons.com/fr/" target="_blank" rel="noopener noreferrer">WEBTOON ↗</a></div>';
+   return;
+  }
+  const checked=await Promise.all(docs.map(async item=>{
+   try{
+    const meta=await fetchJson("https://archive.org/metadata/"+encodeURIComponent(item.identifier));
+    const license=meta.metadata?.licenseurl||meta.metadata?.license||"";
+    if(!allowedMangaLicense(license))return null;
+    return {...item,licenseurl:license};
+   }catch(error){return null;}
+  }));
+  const items=checked.filter(Boolean);
+  if(!items.length){
+   results.innerHTML='<h2 class="results-title">Mangas & scans</h2>'+renderMangaUpload()+'<div class="status">Des documents ont été trouvés, mais aucune licence autorisant clairement leur lecture intégrée n’a pu être confirmée. Tu peux lire tes propres fichiers PDF ou CBZ dans KYRON.</div><div class="book-actions"><a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus ↗</a><a href="https://www.webtoons.com/fr/" target="_blank" rel="noopener noreferrer">WEBTOON ↗</a><a href="https://archive.org/" target="_blank" rel="noopener noreferrer">Internet Archive ↗</a></div>';
+   return;
+  }
+  items.forEach(item=>mangaItems.set(item.identifier,item));
+  results.innerHTML='<h2 class="results-title">Scans lisibles dans KYRON</h2>'+renderMangaUpload()+'<p class="note">Les œuvres ci-dessous ont une licence du domaine public ou Creative Commons BY / BY-SA confirmée dans leurs métadonnées.</p><div class="book-grid">'+items.map(item=>{
+   const title=item.title||"Document sans titre";
+   const creator=Array.isArray(item.creator)?item.creator.join(", "):(item.creator||"Auteur non précisé");
+   const year=item.year||"Date inconnue";
+   const license=item.licenseurl||"Licence non précisée";
+   return '<article class="book-card"><div style="height:145px;display:grid;place-items:center;background:#17243a;font-size:48px">📖</div><div class="card-info"><h3>'+escapeHtml(title)+'</h3><p><strong>Auteur :</strong> '+escapeHtml(creator)+'</p><p><strong>Année :</strong> '+escapeHtml(year)+'</p><p class="manga-license">Licence : '+escapeHtml(license)+'</p><div class="manga-card-actions"><button type="button" data-manga-id="'+escapeHtml(item.identifier)+'">📖 Lire dans KYRON</button><a href="https://archive.org/details/'+encodeURIComponent(item.identifier)+'" target="_blank" rel="noopener noreferrer">Détails ↗</a></div></div></article>';
+  }).join("")+'</div><p class="note">Pour les mangas commerciaux, consulte <a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus</a>.</p>';
+ }catch(error){
+  results.innerHTML='<h2 class="results-title">Mangas & scans</h2>'+renderMangaUpload()+'<div class="status">La recherche en ligne est indisponible pour le moment. Tu peux quand même lire tes fichiers PDF, CBZ ou images avec le lecteur local.</div>';
  }
- showStatus("Vérification des licences des documents trouvés...");
- const checked=await Promise.all(docs.map(async item=>{
-  try{
-   const meta=await fetchJson("https://archive.org/metadata/"+encodeURIComponent(item.identifier));
-   const license=meta.metadata?.licenseurl||meta.metadata?.license||"";
-   if(!allowedMangaLicense(license)) return null;
-   return {...item,licenseurl:license};
-  }catch(error){return null;}
- }));
- const items=checked.filter(Boolean);
- if(!items.length){
-  results.innerHTML='<h2 class="results-title">Mangas & scans</h2><div class="status">J’ai trouvé des documents, mais aucune licence de diffusion autorisant clairement leur lecture intégrée n’a pu être confirmée. KYRON préfère ne pas afficher de scans dont les droits sont incertains.</div><div class="book-actions"><a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus ↗</a><a href="https://www.webtoons.com/fr/" target="_blank" rel="noopener noreferrer">WEBTOON ↗</a><a href="https://archive.org/" target="_blank" rel="noopener noreferrer">Internet Archive ↗</a></div>';
-  return;
- }
- items.forEach(item=>mangaItems.set(item.identifier,item));
- results.innerHTML='<h2 class="results-title">Scans lisibles dans KYRON</h2><p class="note">Seuls les documents dont la licence du domaine public ou Creative Commons BY / BY-SA a été confirmée sont proposés ici.</p><div class="book-grid">'+items.map(item=>{
-  const title=item.title||"Document sans titre";
-  const creator=Array.isArray(item.creator)?item.creator.join(", "):(item.creator||"Auteur non précisé");
-  const year=item.year||"Date inconnue";
-  const license=item.licenseurl||"Licence non précisée";
-  return '<article class="book-card"><div style="height:145px;display:grid;place-items:center;background:#17243a;font-size:48px">📖</div><div class="card-info"><h3>'+escapeHtml(title)+'</h3><p><strong>Auteur :</strong> '+escapeHtml(creator)+'</p><p><strong>Année :</strong> '+escapeHtml(year)+'</p><p class="manga-license">Licence : '+escapeHtml(license)+'</p><div class="manga-card-actions"><button type="button" data-manga-id="'+escapeHtml(item.identifier)+'">📖 Lire dans KYRON</button><a href="https://archive.org/details/'+encodeURIComponent(item.identifier)+'" target="_blank" rel="noopener noreferrer">Détails ↗</a></div></div></article>';
- }).join("")+'</div><p class="note">Pour les séries commerciales comme One Piece ou Naruto, consulte <a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus</a>.</p>';
 }
 results.addEventListener("click",event=>{
  const button=event.target.closest("button[data-manga-id]");
