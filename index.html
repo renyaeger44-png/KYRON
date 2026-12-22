@@ -295,7 +295,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #75df
 
 
 /* KYRON ART DIRECTION V2 */
-body{background-color:#080f1d;background-image:radial-gradient(ellipse at 12% 8%,rgba(26,105,190,.22),transparent 34%),radial-gradient(ellipse at 88% 28%,rgba(105,62,184,.16),transparent 32%),radial-gradient(ellipse at 48% 92%,rgba(15,137,155,.12),transparent 38%),linear-gradient(145deg,#080f1d 0%,#0c1729 48%,#080f1d 100%);background-attachment:fixed;position:relative}
+body{background-color:#080f1d;background-image:linear-gradient(180deg,rgba(5,12,27,.48),rgba(5,12,27,.70)),url("./assets/kyron-background.svg");background-size:cover;background-position:center top;background-repeat:no-repeat;background-attachment:fixed;position:relative}
 body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.16;background-image:linear-gradient(rgba(132,173,225,.11) 1px,transparent 1px),linear-gradient(90deg,rgba(132,173,225,.11) 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(to bottom,black,transparent 85%)}
 header{position:relative}
 .brand-mark{filter:drop-shadow(0 0 13px rgba(54,146,255,.48))}
@@ -841,24 +841,34 @@ async function searchCommons(q,mode){
   try{portrait=await findExactPersonPortrait(q)}catch(error){console.warn("Recherche de portrait indisponible",error)}
   if(portrait){
    const suggestions=await getSearchSuggestions(q);
+   const kishimotoPhotos=normalizeKYRON(q)==="masashi kishimoto"?[
+    {src:"https://www.tebeosfera.com/T3content/img/T3_autores/9/3/avt_masashi-kishimoto_4993.jpg",source:"https://www.tebeosfera.com/autores/kishimoto_masashi.html",credit:"Tebeosfera"},
+    {src:"https://img.cinematoday.jp/a/X7zllktB2jgD/_size_r1200x630/_v_1444416629/main.jpg",source:"https://www.cinematoday.jp/news/N0077135",credit:"Cinema Today"},
+    {src:"https://images.squarespace-cdn.com/content/v1/67072b0102cabe7e37af79ba/0f5512e2-76e6-4abb-86bb-84238e16694d/Masashi%2BKishimoto.jpg?format=500w",source:"https://www.order-of-manga.com/artists/masashi-kishimoto",credit:"Order of Manga"}
+   ]:[];
    const portraitHtml=portrait.image
     ? '<article class="image-feature"><a href="https://www.wikidata.org/wiki/'+encodeURIComponent(portrait.id)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+escapeHtml(portrait.image)+'" alt="Portrait de '+escapeHtml(portrait.label)+'"></a><div><h3>'+escapeHtml(portrait.label)+'</h3><p>'+escapeHtml(portrait.description||"Personnalité correspondant à la recherche.")+'</p><a href="https://www.wikidata.org/wiki/'+escapeHtml(portrait.id)+'" target="_blank" rel="noopener noreferrer">Vérifier la fiche et la source ↗</a></div></article>'
-    : '<div class="status">La personne « '+escapeHtml(portrait.label)+' » a été identifiée, mais aucune photographie libre n’est enregistrée dans sa fiche Wikidata.</div>';
+    : kishimotoPhotos.length
+     ? '<div class="image-grid">'+kishimotoPhotos.map(photo=>'<article class="image-card"><a href="'+photo.source+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" referrerpolicy="no-referrer" src="'+photo.src+'" alt="Photo de Masashi Kishimoto"></a><div class="card-info"><h3>Masashi Kishimoto</h3><p>Crédit / source : '+photo.credit+'</p><a href="'+photo.source+'" target="_blank" rel="noopener noreferrer">Consulter la source ↗</a></div></article>').join("")+'</div>'
+     : '<div class="status">La personne « '+escapeHtml(portrait.label)+' » a été identifiée, mais aucune photographie libre n’est enregistrée dans sa fiche Wikidata.</div>';
    results.innerHTML='<h2 class="results-title">Images de : '+escapeHtml(portrait.label)+'</h2>'+showSpellingSuggestions(q,suggestions)+'<h3 class="image-section-label">Résultat de la personne recherchée</h3>'+portraitHtml+'<div class="source-links"><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent('"'+portrait.label+'" portrait')+'" target="_blank" rel="noopener noreferrer">Google Images — '+escapeHtml(portrait.label)+' ↗</a><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">Pinterest ↗</a></div><p class="source-note">KYRON n’ajoute pas ici des images de personnages ou d’œuvres à la place de la personne recherchée.</p>';
    return;
   }
  }
  const url=new URL("https://commons.wikimedia.org/w/api.php");
- const params={action:"query",generator:"search",gsrsearch:isVideo?q+" filetype:video":q,gsrnamespace:"6",gsrlimit:"20",prop:"imageinfo",iiprop:"url|extmetadata",iiurlwidth:"720",format:"json",origin:"*"};
+ const params={action:"query",generator:"search",gsrsearch:q,gsrnamespace:"6",gsrlimit:"20",prop:"imageinfo",iiprop:"url|extmetadata",iiurlwidth:"720",format:"json",origin:"*"};
  Object.entries(params).forEach(([key,value])=>url.searchParams.set(key,value));
  const data=await fetchJson(url.toString());
  let media=Object.values(data.query?.pages||{}).map(page=>({title:page.title,info:page.imageinfo?.[0]})).filter(item=>item.info);
  const terms=normalizeKYRON(q).split(" ").filter(word=>word.length>2);
- media=media.filter(item=>{
-  const title=normalizeKYRON(item.title.replace(/^File:/,""));
-  const hits=terms.filter(word=>title.includes(word)).length;
-  return terms.length===0||hits>=Math.max(1,Math.ceil(terms.length*.6));
- }).slice(0,12);
+ if(!isVideo){
+  media=media.filter(item=>{
+   const title=normalizeKYRON(item.title.replace(/^File:/,""));
+   const hits=terms.filter(word=>title.includes(word)).length;
+   return terms.length===0||hits>=Math.max(1,Math.ceil(terms.length*.6));
+  });
+ }
+ media=media.slice(0,30);
  if(!isVideo){
   const suggestions=await getSearchSuggestions(q);
   if(!media.length){
