@@ -853,7 +853,7 @@ async function searchCommons(q,mode){
   const openUrl=new URL("https://api.openverse.org/v1/images/");
   openUrl.searchParams.set("q",q);openUrl.searchParams.set("page_size","24");openUrl.searchParams.set("page","1");openUrl.searchParams.set("mature","false");openUrl.searchParams.set("filter_dead","true");
   const commonsUrl=new URL("https://commons.wikimedia.org/w/api.php");
-  const cp={action:"query",generator:"search",gsrsearch:q+" filemime:bitmap",gsrnamespace:"6",gsrlimit:"20",prop:"imageinfo",iiprop:"url|extmetadata",iiurlwidth:"640",format:"json",origin:"*"};
+  const cp={action:"query",generator:"search",gsrsearch:q,gsrnamespace:"6",gsrlimit:"20",prop:"imageinfo",iiprop:"url|extmetadata",iiurlwidth:"640",format:"json",origin:"*"};
   Object.entries(cp).forEach(([k,v])=>commonsUrl.searchParams.set(k,v));
   const settled=await Promise.allSettled([fetchJson(openUrl.toString()),fetchJson(commonsUrl.toString())]);
   const openImages=settled[0].status==="fulfilled"?(settled[0].value.results||[]):[];
