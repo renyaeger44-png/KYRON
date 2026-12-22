@@ -279,6 +279,15 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #75df
 @media(max-width:370px){.image-grid,.anime-grid,.book-grid{grid-template-columns:1fr}.search button{min-width:76px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
+
+.spell-suggestions{margin:12px 0 18px;padding:13px;background:#15243a;border:1px solid #355173;border-radius:12px;color:#dce8fa;line-height:1.8}
+.spell-suggestions button{display:inline-block;margin:5px 5px 0 0;padding:7px 11px;border:1px solid #4b78aa;border-radius:18px;background:#203a5d;color:#fff}
+.image-feature{margin:12px 0 20px;padding:14px;background:#15243a;border:1px solid #355173;border-radius:14px;display:flex;gap:14px;align-items:center}
+.image-feature img{width:116px;height:140px;object-fit:cover;border-radius:10px;background:#0b1220}
+.image-feature p{color:#aebed5;font-size:13px;line-height:1.5}
+.image-feature h3{margin:0 0 6px}
+.image-section-label{margin:20px 0 10px;color:#b8cbe6;font-size:16px}
+
 </style>
 </head>
 
@@ -433,6 +442,27 @@ async function fetchJson(url){
  return response.json();
 }
 
+
+/* AIDE À L'ORTHOGRAPHE : SUGGESTIONS DE RECHERCHE */
+async function getSearchSuggestions(query){
+ try{
+  const url=new URL("https://fr.wikipedia.org/w/api.php");
+  Object.entries({action:"opensearch",search:query,limit:"5",namespace:"0",format:"json",origin:"*"}).forEach(([k,v])=>url.searchParams.set(k,v));
+  const data=await fetchJson(url.toString());
+  return (data[1]||[]).filter(value=>value&&value.toLowerCase()!==query.toLowerCase()).slice(0,3);
+ }catch(error){return [];}
+}
+function showSpellingSuggestions(query,suggestions){
+ if(!suggestions.length)return "";
+ return '<div class="spell-suggestions"><strong>Tu voulais peut-être écrire :</strong> '+suggestions.map(value=>'<button type="button" data-spell="'+escapeHtml(value)+'">'+escapeHtml(value)+'</button>').join(" ")+'</div>';
+}
+results.addEventListener("click",event=>{
+ const button=event.target.closest("button[data-spell]");
+ if(!button)return;
+ queryInput.value=button.dataset.spell||"";
+ form.requestSubmit();
+});
+
 /* RECHERCHE WEB */
 
 async function searchWeb(q){
@@ -446,7 +476,8 @@ async function searchWeb(q){
  const duck="https://duckduckgo.com/?q="+encodeURIComponent(q);
  const links='<div class="web-tools"><a href="'+google+'" target="_blank" rel="noopener noreferrer">Google ↗</a><a href="'+bing+'" target="_blank" rel="noopener noreferrer">Bing ↗</a><a href="'+duck+'" target="_blank" rel="noopener noreferrer">DuckDuckGo ↗</a></div>';
  if(!pages.length){
-  results.innerHTML='<h2 class="results-title">Recherche Web</h2>'+links+'<div class="status">Aucun article encyclopédique trouvé. Tu peux poursuivre ta recherche sur Google, Bing ou DuckDuckGo.</div>';
+  const suggestions=await getSearchSuggestions(q);
+  results.innerHTML='<h2 class="results-title">Recherche Web</h2>'+links+'<div class="status">Aucun article encyclopédique trouvé pour « '+escapeHtml(q)+' ».</div>'+showSpellingSuggestions(q,suggestions);
   return;
  }
  results.innerHTML='<h2 class="results-title">Résultats encyclopédiques</h2>'+links+'<p class="source-note">Les fiches ci-dessous proviennent de Wikipédia. Pour élargir la recherche au Web entier, utilise les moteurs ci-dessus.</p>'+pages.map(page=>'<article class="result">'+(page.thumbnail?.source?'<img loading="lazy" src="'+escapeHtml(page.thumbnail.source)+'" alt="">':'')+'<div><h3>'+escapeHtml(page.title)+'</h3><p>'+escapeHtml(page.extract||"Résumé indisponible.")+'</p><a href="'+escapeHtml(page.fullurl||"https://fr.wikipedia.org")+'" target="_blank" rel="noopener noreferrer">Lire l’article ↗</a></div></article>').join("");
@@ -744,11 +775,24 @@ async function searchCommons(q,mode){
  const media=pages.map(page=>({title:page.title,info:page.imageinfo?.[0]})).filter(item=>item.info);
  if(!isVideo){
   const pinLink=pinterestSearchUrl(q);
+  let portrait="";
+  /* Chercher d'abord une page encyclopédique portant exactement le nom saisi.
+     Cela évite de confondre un auteur avec ses personnages ou ses œuvres. */
+  try{
+   const wiki=new URL("https://en.wikipedia.org/w/api.php");
+   Object.entries({action:"query",titles:q,redirects:"1",prop:"pageimages|info",piprop:"thumbnail",pithumbsize:"640",inprop:"url",format:"json",origin:"*"}).forEach(([k,v])=>wiki.searchParams.set(k,v));
+   const wikiData=await fetchJson(wiki.toString());
+   const personPage=Object.values(wikiData.query?.pages||{}).find(page=>!page.missing&&page.thumbnail?.source);
+   if(personPage){
+    portrait='<h3 class="image-section-label">Image de la personne ou du sujet recherché</h3><article class="image-feature"><a href="'+escapeHtml(personPage.fullurl||"https://en.wikipedia.org")+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+escapeHtml(personPage.thumbnail.source)+'" alt="'+escapeHtml(personPage.title)+'"></a><div><h3>'+escapeHtml(personPage.title)+'</h3><p>Image issue de la page encyclopédique correspondante, et non d’une recherche sur ses personnages ou ses œuvres.</p><a href="'+escapeHtml(personPage.fullurl||"https://en.wikipedia.org")+'" target="_blank" rel="noopener noreferrer">Voir la source ↗</a></div></article>';
+   }
+  }catch(error){console.warn("Portrait encyclopédique indisponible",error);}
   if(!media.length){
-   results.innerHTML='<h2 class="results-title">Images</h2><div class="status">Aucune image libre trouvée sur Wikimedia Commons.</div><div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Chercher sur Pinterest ↗</a><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div>';
+   const suggestions=await getSearchSuggestions(q);
+   results.innerHTML='<h2 class="results-title">Images</h2>'+portrait+'<div class="status">Aucune image correspondante trouvée dans la bibliothèque libre.</div>'+showSpellingSuggestions(q,suggestions)+'<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Chercher sur Pinterest ↗</a><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div>';
    return;
   }
-  results.innerHTML='<h2 class="results-title">Images trouvées</h2><div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Voir aussi sur Pinterest ↗</a><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div><p class="source-note">Les aperçus ci-dessous viennent de Wikimedia Commons. Vérifie la licence et les conditions d’utilisation avant de réutiliser une image.</p><div class="image-grid">'+media.map(item=>{
+  results.innerHTML='<h2 class="results-title">Images trouvées pour : '+escapeHtml(q)+'</h2>'+portrait+'<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Voir aussi sur Pinterest ↗</a><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div><h3 class="image-section-label">Autres images associées</h3><p class="source-note">Les images ci-dessous viennent de Wikimedia Commons. Vérifie la licence avant toute réutilisation.</p><div class="image-grid">'+media.map(item=>{
    const meta=item.info.extmetadata||{};
    const author=meta.Artist?.value?meta.Artist.value.replace(/<[^>]*>/g,""):"Auteur non indiqué";
    const license=meta.LicenseShortName?.value||"Licence à vérifier";
@@ -760,10 +804,10 @@ async function searchCommons(q,mode){
  const videos=media.filter(item=>/\.(ogv|webm|mp4|mpeg|mpg)$/i.test(item.info.url||""));
  const videoLinks='<div class="video-search-links"><a href="https://www.youtube.com/results?search_query='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">YouTube ↗</a><a href="https://vimeo.com/search?q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Vimeo ↗</a><a href="https://www.dailymotion.com/search/'+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Dailymotion ↗</a></div>';
  if(!videos.length){
-  results.innerHTML='<h2 class="results-title">Vidéos</h2>'+videoLinks+'<div class="status">Aucune vidéo libre trouvée sur Wikimedia Commons. Tu peux lancer ta recherche sur les plateformes vidéo ci-dessus.</div>';
+  results.innerHTML='<h2 class="results-title">Vidéos</h2>'+videoLinks+'<div class="status">Aucune vidéo libre trouvée sur Wikimedia Commons.</div>';
   return;
  }
- results.innerHTML='<h2 class="results-title">Vidéos libres trouvées</h2>'+videoLinks+'<p class="source-note">Les vidéos affichées proviennent de Wikimedia Commons. Les plateformes externes s’ouvrent dans un nouvel onglet.</p>'+videos.map(item=>{
+ results.innerHTML='<h2 class="results-title">Vidéos libres trouvées</h2>'+videoLinks+'<p class="source-note">Les vidéos affichées proviennent de Wikimedia Commons.</p>'+videos.map(item=>{
   const meta=item.info.extmetadata||{};
   const license=meta.LicenseShortName?.value||"Licence à vérifier";
   return '<article class="result video-card"><div style="width:100%"><h3>'+escapeHtml(item.title.replace("File:",""))+'</h3><video controls preload="metadata" playsinline src="'+escapeHtml(item.info.url)+'"></video><p>Licence : '+escapeHtml(license)+'</p><p><a href="'+escapeHtml(item.info.descriptionurl||item.info.url)+'" target="_blank" rel="noopener noreferrer">Voir la source et la licence ↗</a></p></div></article>';
