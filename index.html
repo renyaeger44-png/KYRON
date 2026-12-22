@@ -193,6 +193,21 @@ footer{
  font-size:12px;
  padding:25px;
 }
+
+/* LECTEUR MANGA KYRON */
+.manga-reader-panel{display:none;position:fixed;inset:0;z-index:1100;background:rgba(3,8,18,.96);padding:10px;overflow:auto}
+.manga-reader-panel.open{display:block}
+.manga-reader-box{max-width:1050px;margin:8px auto;background:#121f33;border:1px solid #30415d;border-radius:14px;padding:12px}
+.manga-reader-frame{width:100%;height:82vh;border:0;border-radius:8px;background:#fff}
+.manga-reader-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.manga-reader-head h2{font-size:17px;margin:0}
+.manga-reader-close{background:#2878ed;color:#fff;border:0;border-radius:9px;padding:10px 12px;font-weight:bold}
+.manga-license{font-size:12px;color:#a9c4e8;line-height:1.5}
+.manga-card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.manga-card-actions button,.manga-card-actions a{border:0;border-radius:9px;padding:10px 12px;font-size:13px;font-weight:bold;text-decoration:none;cursor:pointer;background:#2878ed;color:#fff}
+.manga-card-actions a{background:#203653;color:#dce8fa}
+@media(max-width:560px){.manga-reader-panel{padding:4px}.manga-reader-box{padding:7px}.manga-reader-frame{height:78vh}}
+
 /* LECTEUR EBOOK KYRON */
 .book-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .book-actions button,.book-actions a,.reader-close,.download-list a{
@@ -287,6 +302,19 @@ footer{
    <iframe id="readerFrame" class="reader-frame" title="Lecteur de livre"
     allow="fullscreen" referrerpolicy="no-referrer"></iframe>
    <p class="note">Le livre s'ouvre depuis sa bibliothèque d'origine. Les options de téléchargement dépendent des droits accordés par cette bibliothèque.</p>
+  </div>
+ </section>
+
+
+ <section id="mangaReader" class="manga-reader-panel" aria-label="Lecteur de mangas">
+  <div class="manga-reader-box">
+   <div class="manga-reader-head">
+    <h2 id="mangaReaderTitle">Lecture du manga</h2>
+    <button type="button" class="manga-reader-close" id="closeMangaReader">Fermer ✕</button>
+   </div>
+   <p id="mangaReaderLicense" class="manga-license"></p>
+   <iframe id="mangaReaderFrame" class="manga-reader-frame" title="Lecteur de scans autorisés" allow="fullscreen" referrerpolicy="no-referrer"></iframe>
+   <p class="note">Le document reste hébergé par sa bibliothèque d'origine. Respecte les conditions de sa licence.</p>
   </div>
  </section>
 
@@ -604,23 +632,66 @@ results.addEventListener("click",event=>{
  if(!button) return;
  openEbookReader(button.dataset.readTitle,button.dataset.readId);
 });
-/* MANGAS, PLANCHES ET CHAPITRES — SOURCES OFFICIELLES */
-function searchManga(q){
- const sources = [
-  {name:"MANGA Plus by SHUEISHA",description:"Mangas publiés par Shueisha, dont One Piece, Naruto et d'autres séries. Les chapitres et les langues disponibles varient selon le titre et le pays.",url:"https://mangaplus.shueisha.co.jp/"},
-  {name:"WEBTOON en français",description:"Bandes dessinées et webtoons à lire en ligne, avec des œuvres proposées par leurs créateurs et éditeurs.",url:"https://www.webtoons.com/fr/"},
-  {name:"Izneo",description:"Catalogue numérique de mangas, BD et comics. Certains titres nécessitent un achat ou un abonnement.",url:"https://www.izneo.com/fr/"}
- ];
- results.innerHTML = '<h2 class="results-title">Mangas & scans : '+escapeHtml(q)+'</h2>' +
-  '<p class="note">KYRON te dirige vers des bibliothèques officielles ou des œuvres mises à disposition par leurs ayants droit. La disponibilité dépend du titre et de la région. KYRON ne propose pas de copies non autorisées.</p>' +
-  '<div class="book-grid">' + sources.map(source=>
-   '<article class="book-card"><div style="height:105px;display:grid;place-items:center;background:#17243a;font-size:42px">📚</div>' +
-   '<div class="card-info"><h3>'+escapeHtml(source.name)+'</h3>' +
-   '<p>'+escapeHtml(source.description)+'</p>' +
-   '<p><strong>Ta recherche :</strong> '+escapeHtml(q)+'</p>' +
-   '<div class="book-actions"><a href="'+escapeHtml(source.url)+'" target="_blank" rel="noopener noreferrer">Ouvrir la bibliothèque ↗</a></div></div></article>'
-  ).join("") + '</div>';
+
+/* MANGAS ET SCANS — LECTEUR INTÉGRÉ POUR ŒUVRES AUTORISÉES */
+const mangaItems = new Map();
+function allowedMangaLicense(value){
+ const license=String(value||"").toLowerCase();
+ return license.includes("creativecommons.org/publicdomain/") ||
+  license.includes("creativecommons.org/licenses/by/") ||
+  license.includes("creativecommons.org/licenses/by-sa/");
 }
+function openMangaReader(identifier,title,license){
+ const panel=document.getElementById("mangaReader");
+ document.getElementById("mangaReaderTitle").textContent=title||"Lecture du manga";
+ document.getElementById("mangaReaderLicense").textContent="Licence déclarée : "+license+" — respecte les conditions de cette licence.";
+ document.getElementById("mangaReaderFrame").src="https://archive.org/embed/"+encodeURIComponent(identifier);
+ panel.classList.add("open");
+ document.body.style.overflow="hidden";
+}
+function closeMangaReader(){
+ document.getElementById("mangaReader").classList.remove("open");
+ document.getElementById("mangaReaderFrame").src="about:blank";
+ document.body.style.overflow="";
+}
+document.getElementById("closeMangaReader").addEventListener("click",closeMangaReader);
+document.getElementById("mangaReader").addEventListener("click",event=>{
+ if(event.target.id==="mangaReader") closeMangaReader();
+});
+document.addEventListener("keydown",event=>{
+ if(event.key==="Escape") closeMangaReader();
+});
+async function searchManga(q){
+ const term=q.replace(/"/g," ").replace(/\\/g," ");
+ const query='(title:"'+term+'" OR subject:"'+term+'") AND mediatype:texts AND (licenseurl:*creativecommons.org/publicdomain/* OR licenseurl:*creativecommons.org/licenses/by/* OR licenseurl:*creativecommons.org/licenses/by-sa/*)';
+ const url=new URL("https://archive.org/advancedsearch.php");
+ url.searchParams.set("q",query);
+ ["identifier","title","creator","year","licenseurl","description"].forEach(field=>url.searchParams.append("fl[]",field));
+ url.searchParams.set("rows","24");
+ url.searchParams.set("output","json");
+ const data=await fetchJson(url.toString());
+ const docs=data.response?.docs||[];
+ const items=docs.filter(item=>item.identifier&&allowedMangaLicense(item.licenseurl));
+ if(!items.length){
+  results.innerHTML='<h2 class="results-title">Mangas & scans</h2><div class="status">Aucun scan correspondant avec une licence de diffusion clairement identifiée n’a été trouvé. Essaie un autre titre ou consulte les plateformes officielles.</div><div class="book-actions"><a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus ↗</a><a href="https://www.webtoons.com/fr/" target="_blank" rel="noopener noreferrer">WEBTOON ↗</a></div>';
+  return;
+ }
+ items.forEach(item=>mangaItems.set(item.identifier,item));
+ results.innerHTML='<h2 class="results-title">Scans lisibles dans KYRON</h2><p class="note">Résultats filtrés sur les licences du domaine public ou Creative Commons BY / BY-SA déclarées dans les métadonnées. Vérifie les conditions de chaque œuvre.</p><div class="book-grid">'+items.map(item=>{
+  const title=item.title||"Document sans titre";
+  const creator=Array.isArray(item.creator)?item.creator.join(", "):(item.creator||"Auteur non précisé");
+  const year=item.year||"Date inconnue";
+  const license=item.licenseurl||"Licence non précisée";
+  return '<article class="book-card"><div style="height:145px;display:grid;place-items:center;background:#17243a;font-size:48px">📖</div><div class="card-info"><h3>'+escapeHtml(title)+'</h3><p><strong>Auteur :</strong> '+escapeHtml(creator)+'</p><p><strong>Année :</strong> '+escapeHtml(year)+'</p><p class="manga-license">Licence : '+escapeHtml(license)+'</p><div class="manga-card-actions"><button type="button" data-manga-id="'+escapeHtml(item.identifier)+'">📖 Lire dans KYRON</button><a href="https://archive.org/details/'+encodeURIComponent(item.identifier)+'" target="_blank" rel="noopener noreferrer">Détails ↗</a></div></div></article>';
+ }).join("")+'</div><p class="note">Pour les séries commerciales comme One Piece ou Naruto, consulte <a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus</a>.</p>';
+}
+results.addEventListener("click",event=>{
+ const button=event.target.closest("button[data-manga-id]");
+ if(!button)return;
+ const item=mangaItems.get(button.dataset.mangaId);
+ if(!item||!allowedMangaLicense(item.licenseurl)){showStatus("La licence de cette œuvre n’a pas pu être confirmée.");return;}
+ openMangaReader(item.identifier,item.title,item.licenseurl);
+});
 
 /* RECHERCHE D'IMAGES ET DE VIDÉOS */
 
