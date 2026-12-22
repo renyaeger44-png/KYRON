@@ -193,6 +193,25 @@ footer{
  font-size:12px;
  padding:25px;
 }
+/* LECTEUR EBOOK KYRON */
+.book-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.book-actions button,.book-actions a,.reader-close,.download-list a{
+ border:0;border-radius:9px;padding:10px 12px;font-size:13px;
+ font-weight:bold;text-decoration:none;cursor:pointer;display:inline-block
+}
+.book-actions button,.reader-close{background:#2878ed;color:#fff}
+.book-actions a,.download-list a{background:#203653;color:#dce8fa}
+.book-access{font-size:12px;color:#a9c4e8}
+.reader-panel{display:none;position:fixed;inset:0;z-index:1000;background:rgba(3,8,18,.94);padding:12px;overflow:auto}
+.reader-panel.open{display:block}
+.reader-box{max-width:1000px;margin:12px auto;background:#121f33;border:1px solid #30415d;border-radius:14px;padding:12px}
+.reader-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.reader-head h2{font-size:17px;margin:0}
+.reader-frame{width:100%;height:72vh;border:0;border-radius:8px;background:#fff}
+.download-list{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.download-list p{width:100%;color:#b3c2d8;font-size:13px}
+@media(max-width:560px){.reader-panel{padding:5px}.reader-box{padding:8px}.reader-frame{height:75vh}}
+
 @media(max-width:560px){
  main{margin:25px auto}
  h1{font-size:30px}
@@ -257,6 +276,18 @@ footer{
  </section>
 
  <section id="results" aria-live="polite"></section>
+ <section id="ebookReader" class="reader-panel" aria-label="Lecteur de livres">
+  <div class="reader-box">
+   <div class="reader-head">
+    <h2 id="readerTitle">Lecture du livre</h2>
+    <button type="button" class="reader-close" id="closeReader">Fermer ✕</button>
+   </div>
+   <div id="downloadOptions" class="download-list"></div>
+   <iframe id="readerFrame" class="reader-frame" title="Lecteur de livre"
+    allow="fullscreen" referrerpolicy="no-referrer"></iframe>
+   <p class="note">Le livre s'ouvre depuis sa bibliothèque d'origine. Les options de téléchargement dépendent des droits accordés par cette bibliothèque.</p>
+  </div>
+ </section>
 
  <p class="note">
   KYRON utilise actuellement plusieurs services publics.
@@ -451,86 +482,120 @@ async function searchAnime(q){
  results.innerHTML = '<h2 class="results-title">Animés trouvés</h2><div class="anime-grid">' + cards + '</div>';
 }
 
-/* RECHERCHE D'EBOOKS */
-
+/* RECHERCHE, LECTURE ET TÉLÉCHARGEMENT DES EBOOKS */
+function openEbookReader(title, archiveId){
+ const panel = document.getElementById("ebookReader");
+ const frame = document.getElementById("readerFrame");
+ const heading = document.getElementById("readerTitle");
+ const downloads = document.getElementById("downloadOptions");
+ heading.textContent = title || "Lecture du livre";
+ downloads.innerHTML = '<p>Recherche des formats disponibles...</p>';
+ panel.classList.add("open");
+ document.body.style.overflow = "hidden";
+ frame.src = "https://archive.org/embed/" + encodeURIComponent(archiveId);
+ loadEbookDownloads(archiveId, downloads);
+}
+function closeEbookReader(){
+ document.getElementById("ebookReader").classList.remove("open");
+ document.getElementById("readerFrame").src = "about:blank";
+ document.getElementById("downloadOptions").innerHTML = "";
+ document.body.style.overflow = "";
+}
+document.getElementById("closeReader").addEventListener("click",closeEbookReader);
+document.getElementById("ebookReader").addEventListener("click",event=>{
+ if(event.target.id === "ebookReader") closeEbookReader();
+});
+document.addEventListener("keydown",event=>{
+ if(event.key === "Escape") closeEbookReader();
+});
+async function loadEbookDownloads(identifier, container){
+ try{
+  const data = await fetchJson("https://archive.org/metadata/" + encodeURIComponent(identifier));
+  const files = data.files || [];
+  const allowed = files.filter(file=>{
+   const name = String(file.name || "");
+   const format = String(file.format || "").toLowerCase();
+   const ext = name.split(".").pop().toLowerCase();
+   return !file.private && (
+    ["pdf","epub"].includes(ext) ||
+    format.includes("pdf") || format.includes("epub")
+   );
+  });
+  const unique = [];
+  const seen = new Set();
+  allowed.forEach(file=>{
+   const ext = String(file.name || "").split(".").pop().toLowerCase();
+   if(!seen.has(file.name) && ["pdf","epub"].includes(ext)){
+    seen.add(file.name); unique.push(file);
+   }
+  });
+  if(!unique.length){
+   container.innerHTML = '<p>Aucun fichier PDF ou EPUB téléchargeable n’est proposé pour cet ouvrage. Tu peux néanmoins le lire dans le lecteur si l’accès est autorisé.</p>';
+   return;
+  }
+  container.innerHTML = '<p><strong>Télécharger :</strong></p>' + unique.map(file=>{
+   const href = "https://archive.org/download/" + encodeURIComponent(identifier) + "/" +
+    file.name.split("/").map(encodeURIComponent).join("/");
+   return '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">⬇ ' +
+    escapeHtml(file.name.split(".").pop().toUpperCase()) + '</a>';
+  }).join("");
+ }catch(error){
+  container.innerHTML = '<p>Les formats téléchargeables n’ont pas pu être vérifiés. Ouvre la page de la bibliothèque pour voir ses options.</p>';
+ }
+}
 async function searchEbooks(q){
-
  const url = new URL("https://openlibrary.org/search.json");
-
  url.searchParams.set("q",q);
- url.searchParams.set(
-  "fields",
-  "title,author_name,first_publish_year,cover_i,key,has_fulltext,language,ebook_access,ia,edition_key,public_scan_b"
- );
- url.searchParams.set("limit","12");
-
+ url.searchParams.set("fields","title,author_name,first_publish_year,cover_i,key,has_fulltext,language,ebook_access,ia,edition_key,public_scan_b");
+ url.searchParams.set("limit","20");
  const data = await fetchJson(url.toString());
  const books = data.docs || [];
-
  if(!books.length){
   showStatus("Aucun livre trouvé. Essaie un autre titre.");
   return;
  }
-
- results.innerHTML =
-  '<h2 class="results-title">Livres et ebooks trouvés</h2>' +
-  '<p class="note">Les livres signalés comme disponibles peuvent être consultés depuis leur fiche Open Library. Les conditions d’accès dépendent de chaque ouvrage.</p>' +
-  '<div class="book-grid">' +
-
- books.map(book=>{
-
+ const cards = books.map(book=>{
   const title = book.title || "Titre inconnu";
-  const author = (book.author_name || ["Auteur inconnu"])
-   .slice(0,2).join(", ");
+  const author = (book.author_name || ["Auteur inconnu"]).slice(0,2).join(", ");
   const year = book.first_publish_year || "Année inconnue";
-  const cover = book.cover_i
-   ? "https://covers.openlibrary.org/b/id/"+book.cover_i+"-M.jpg"
-   : "";
+  const cover = book.cover_i ? "https://covers.openlibrary.org/b/id/"+book.cover_i+"-M.jpg" : "";
   const bookUrl = book.key && book.key.startsWith("/works/")
    ? "https://openlibrary.org"+book.key
    : "https://openlibrary.org/search?q="+encodeURIComponent(title);
-  const hasFullText = book.has_fulltext === true;
   const access = book.ebook_access || "no_ebook";
   const archiveId = Array.isArray(book.ia) ? book.ia[0] : "";
-  const readUrl = archiveId
-   ? "https://archive.org/details/" + encodeURIComponent(archiveId)
-   : bookUrl;
-  const canRead = ["public","borrowable","printdisabled"].includes(access) || hasFullText;
-  const accessLabel = access === "public"
-   ? "📖 Lecture publique disponible"
-   : access === "borrowable"
-    ? "📚 Emprunt numérique possible"
-    : access === "printdisabled"
-     ? "♿ Accès numérique soumis à conditions"
-     : hasFullText
-      ? "📖 Texte intégral signalé — disponibilité à vérifier"
-      : "ℹ️ Aucun accès numérique confirmé";
-
-  return `
-   <article class="book-card">
-    ${cover
-     ? `<img src="${escapeHtml(cover)}" alt="Couverture de ${escapeHtml(title)}" loading="lazy">`
-     : `<div style="height:175px;display:grid;place-items:center;background:#17243a">📚</div>`
-    }
-    <div class="card-info">
-     <h3>${escapeHtml(title)}</h3>
-     <p><strong>Auteur :</strong> ${escapeHtml(author)}</p>
-     <p><strong>Première publication :</strong> ${escapeHtml(year)}</p>
-     <p>${escapeHtml(accessLabel)}</p>
-     <a href="${escapeHtml(readUrl)}"
-      target="_blank" rel="noopener noreferrer">
-      ${canRead ? "Lire / ouvrir les options de lecture ↗" : "Consulter la fiche du livre ↗"}
-     </a>
-     ${archiveId
-      ? '<p><a href="' + escapeHtml(readUrl) + '" target="_blank" rel="noopener noreferrer">⬇ Télécharger si le fichier est proposé ↗</a></p>'
-      : '<p class="note">Le téléchargement dépend des droits et des fichiers proposés par la bibliothèque.</p>'}
-    </div>
-   </article>
-  `;
-
- }).join("") +
- '</div>';
+  const isPublic = access === "public";
+  const canBorrow = access === "borrowable" || access === "printdisabled";
+  const accessText = isPublic ? "Lecture publique" :
+   canBorrow ? "Emprunt ou accès soumis à conditions" :
+   book.has_fulltext ? "Texte intégral signalé — accès à vérifier" : "Livre référencé — lecture numérique non confirmée";
+  let actions = "";
+  if(archiveId){
+   actions += '<button type="button" data-read-id="'+escapeHtml(archiveId)+'" data-read-title="'+escapeHtml(title)+'">📖 Lire dans KYRON</button>';
+   actions += '<a href="https://archive.org/details/'+encodeURIComponent(archiveId)+'" target="_blank" rel="noopener noreferrer">Bibliothèque ↗</a>';
+  }else if(canBorrow){
+   actions += '<a href="'+escapeHtml(bookUrl)+'" target="_blank" rel="noopener noreferrer">Vérifier l’emprunt ↗</a>';
+  }else{
+   actions += '<a href="'+escapeHtml(bookUrl)+'" target="_blank" rel="noopener noreferrer">Voir la fiche ↗</a>';
+  }
+  return '<article class="book-card">' +
+   (cover ? '<img src="'+escapeHtml(cover)+'" alt="Couverture de '+escapeHtml(title)+'" loading="lazy">' :
+    '<div style="height:175px;display:grid;place-items:center;background:#17243a">📚</div>') +
+   '<div class="card-info"><h3>'+escapeHtml(title)+'</h3>' +
+   '<p><strong>Auteur :</strong> '+escapeHtml(author)+'</p>' +
+   '<p><strong>Publication :</strong> '+escapeHtml(year)+'</p>' +
+   '<p class="book-access">'+escapeHtml(accessText)+'</p>' +
+   '<div class="book-actions">'+actions+'</div></div></article>';
+ }).join("");
+ results.innerHTML = '<h2 class="results-title">Livres trouvés</h2>' +
+  '<p class="note">Les livres accessibles publiquement peuvent être lus. Certains ouvrages nécessitent un emprunt ou ne sont disponibles qu’en aperçu. Les téléchargements apparaissent uniquement lorsque la bibliothèque les autorise.</p>' +
+  '<div class="book-grid">'+cards+'</div>';
 }
+results.addEventListener("click",event=>{
+ const button = event.target.closest("button[data-read-id]");
+ if(!button) return;
+ openEbookReader(button.dataset.readTitle,button.dataset.readId);
+});
 /* RECHERCHE D'IMAGES ET DE VIDÉOS */
 
 async function searchCommons(q,mode){
