@@ -460,7 +460,7 @@ async function searchEbooks(q){
  url.searchParams.set("q",q);
  url.searchParams.set(
   "fields",
-  "title,author_name,first_publish_year,cover_i,key,has_fulltext,language"
+  "title,author_name,first_publish_year,cover_i,key,has_fulltext,language,ebook_access,ia,edition_key,public_scan_b"
  );
  url.searchParams.set("limit","12");
 
@@ -490,6 +490,21 @@ async function searchEbooks(q){
    ? "https://openlibrary.org"+book.key
    : "https://openlibrary.org/search?q="+encodeURIComponent(title);
   const hasFullText = book.has_fulltext === true;
+  const access = book.ebook_access || "no_ebook";
+  const archiveId = Array.isArray(book.ia) ? book.ia[0] : "";
+  const readUrl = archiveId
+   ? "https://archive.org/details/" + encodeURIComponent(archiveId)
+   : bookUrl;
+  const canRead = ["public","borrowable","printdisabled"].includes(access) || hasFullText;
+  const accessLabel = access === "public"
+   ? "📖 Lecture publique disponible"
+   : access === "borrowable"
+    ? "📚 Emprunt numérique possible"
+    : access === "printdisabled"
+     ? "♿ Accès numérique soumis à conditions"
+     : hasFullText
+      ? "📖 Texte intégral signalé — disponibilité à vérifier"
+      : "ℹ️ Aucun accès numérique confirmé";
 
   return `
    <article class="book-card">
@@ -501,14 +516,14 @@ async function searchEbooks(q){
      <h3>${escapeHtml(title)}</h3>
      <p><strong>Auteur :</strong> ${escapeHtml(author)}</p>
      <p><strong>Première publication :</strong> ${escapeHtml(year)}</p>
-     <p>${hasFullText
-      ? "📖 Texte intégral signalé dans le catalogue. Ouvre la fiche pour vérifier les conditions de lecture."
-      : "ℹ️ Lecture numérique non confirmée. Consulte la fiche pour connaître les options disponibles."}
-     </p>
-     <a href="${escapeHtml(bookUrl)}"
+     <p>${escapeHtml(accessLabel)}</p>
+     <a href="${escapeHtml(readUrl)}"
       target="_blank" rel="noopener noreferrer">
-      ${hasFullText ? "Vérifier la lecture en ligne ↗" : "Consulter la fiche du livre ↗"}
+      ${canRead ? "Lire / ouvrir les options de lecture ↗" : "Consulter la fiche du livre ↗"}
      </a>
+     ${archiveId
+      ? '<p><a href="' + escapeHtml(readUrl) + '" target="_blank" rel="noopener noreferrer">⬇ Télécharger si le fichier est proposé ↗</a></p>'
+      : '<p class="note">Le téléchargement dépend des droits et des fichiers proposés par la bibliothèque.</p>'}
     </div>
    </article>
   `;
