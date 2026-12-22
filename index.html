@@ -480,7 +480,8 @@ async function searchWeb(q){
   results.innerHTML='<h2 class="results-title">Recherche Web</h2>'+links+'<div class="status">Aucun article encyclopédique trouvé pour « '+escapeHtml(q)+' ».</div>'+showSpellingSuggestions(q,suggestions);
   return;
  }
- results.innerHTML='<h2 class="results-title">Résultats encyclopédiques</h2>'+links+'<p class="source-note">Les fiches ci-dessous proviennent de Wikipédia. Pour élargir la recherche au Web entier, utilise les moteurs ci-dessus.</p>'+pages.map(page=>'<article class="result">'+(page.thumbnail?.source?'<img loading="lazy" src="'+escapeHtml(page.thumbnail.source)+'" alt="">':'')+'<div><h3>'+escapeHtml(page.title)+'</h3><p>'+escapeHtml(page.extract||"Résumé indisponible.")+'</p><a href="'+escapeHtml(page.fullurl||"https://fr.wikipedia.org")+'" target="_blank" rel="noopener noreferrer">Lire l’article ↗</a></div></article>').join("");
+ const suggestions=await getSearchSuggestions(q);
+ results.innerHTML='<h2 class="results-title">Résultats encyclopédiques</h2>'+links+showSpellingSuggestions(q,suggestions)+'<p class="source-note">Les fiches ci-dessous proviennent de Wikipédia. Pour élargir la recherche au Web entier, utilise les moteurs ci-dessus.</p>'+pages.map(page=>'<article class="result">'+(page.thumbnail?.source?'<img loading="lazy" src="'+escapeHtml(page.thumbnail.source)+'" alt="">':'')+'<div><h3>'+escapeHtml(page.title)+'</h3><p>'+escapeHtml(page.extract||"Résumé indisponible.")+'</p><a href="'+escapeHtml(page.fullurl||"https://fr.wikipedia.org")+'" target="_blank" rel="noopener noreferrer">Lire l’article ↗</a></div></article>').join("");
 }
 
 /* RÉSUMÉS FRANÇAIS — SYNOPSIS D'ANIMÉS */
@@ -792,7 +793,8 @@ async function searchCommons(q,mode){
    results.innerHTML='<h2 class="results-title">Images</h2>'+portrait+'<div class="status">Aucune image correspondante trouvée dans la bibliothèque libre.</div>'+showSpellingSuggestions(q,suggestions)+'<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Chercher sur Pinterest ↗</a><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div>';
    return;
   }
-  results.innerHTML='<h2 class="results-title">Images trouvées pour : '+escapeHtml(q)+'</h2>'+portrait+'<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Voir aussi sur Pinterest ↗</a><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div><h3 class="image-section-label">Autres images associées</h3><p class="source-note">Les images ci-dessous viennent de Wikimedia Commons. Vérifie la licence avant toute réutilisation.</p><div class="image-grid">'+media.map(item=>{
+  const suggestions=await getSearchSuggestions(q);
+  results.innerHTML='<h2 class="results-title">Images trouvées pour : '+escapeHtml(q)+'</h2>'+showSpellingSuggestions(q,suggestions)+portrait+'<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Voir aussi sur Pinterest ↗</a><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div><h3 class="image-section-label">Autres images associées</h3><p class="source-note">Les images ci-dessous viennent de Wikimedia Commons. Vérifie la licence avant toute réutilisation.</p><div class="image-grid">'+media.map(item=>{
    const meta=item.info.extmetadata||{};
    const author=meta.Artist?.value?meta.Artist.value.replace(/<[^>]*>/g,""):"Auteur non indiqué";
    const license=meta.LicenseShortName?.value||"Licence à vérifier";
