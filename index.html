@@ -520,29 +520,21 @@ results.addEventListener("click",event=>{
 
 async function searchWeb(q){
  const url=new URL("https://fr.wikipedia.org/w/api.php");
- const params={action:"query",generator:"search",gsrsearch:'intitle:"'+q.replace(/["\\]/g," ")+'"',gsrnamespace:"0",gsrlimit:"8",prop:"extracts|pageimages|info",exintro:"1",explaintext:"1",exsentences:"3",piprop:"thumbnail",pithumbsize:"480",inprop:"url",format:"json",origin:"*"};
+ const params={action:"query",generator:"search",gsrsearch:q,gsrnamespace:"0",gsrlimit:"12",prop:"extracts|pageimages|info",exintro:"1",explaintext:"1",exsentences:"4",piprop:"thumbnail",pithumbsize:"480",inprop:"url",format:"json",origin:"*"};
  Object.entries(params).forEach(([key,value])=>url.searchParams.set(key,value));
  const data=await fetchJson(url.toString());
- let pages=Object.values(data.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0));
- /* Prioriser les titres qui correspondent réellement à la recherche. */
- const norm=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
- const wanted=norm(q);
- pages=pages.filter(page=>{
-  const title=norm(page.title);
-  return title===wanted || title.includes(wanted) || wanted.split(" ").filter(Boolean).every(word=>title.includes(word));
- }).slice(0,6);
+ const pages=Object.values(data.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0));
  const google="https://www.google.com/search?q="+encodeURIComponent(q);
  const bing="https://www.bing.com/search?q="+encodeURIComponent(q);
  const duck="https://duckduckgo.com/?q="+encodeURIComponent(q);
  const links='<div class="web-tools"><a href="'+google+'" target="_blank" rel="noopener noreferrer">Google ↗</a><a href="'+bing+'" target="_blank" rel="noopener noreferrer">Bing ↗</a><a href="'+duck+'" target="_blank" rel="noopener noreferrer">DuckDuckGo ↗</a></div>';
  const suggestions=await getSearchSuggestions(q);
  if(!pages.length){
-  results.innerHTML='<h2 class="results-title">Recherche Web</h2>'+links+'<div class="status">Aucun article dont le titre correspond précisément à « '+escapeHtml(q)+' » n’a été trouvé dans Wikipédia. Essaie une autre formulation ou utilise un moteur Web.</div>'+showSpellingSuggestions(q,suggestions);
+  results.innerHTML='<h2 class="results-title">Recherche Web : '+escapeHtml(q)+'</h2>'+links+'<div class="status">Aucun résultat encyclopédique trouvé. Essaie une autre formulation ou ouvre l’un des moteurs Web.</div>'+showSpellingSuggestions(q,suggestions);
   return;
  }
- results.innerHTML='<h2 class="results-title">Résultats correspondant à la recherche</h2>'+links+showSpellingSuggestions(q,suggestions)+'<p class="source-note">KYRON privilégie ici les pages dont le titre correspond à ta recherche afin d’éviter de mélanger une personne avec ses personnages ou ses œuvres.</p>'+pages.map(page=>'<article class="result">'+(page.thumbnail?.source?'<img loading="lazy" src="'+escapeHtml(page.thumbnail.source)+'" alt="">':'')+'<div><h3>'+escapeHtml(page.title)+'</h3><p>'+escapeHtml(page.extract||"Résumé indisponible.")+'</p><a href="'+escapeHtml(page.fullurl||"https://fr.wikipedia.org")+'" target="_blank" rel="noopener noreferrer">Lire l’article ↗</a></div></article>').join("");
+ results.innerHTML='<h2 class="results-title">Résultats Web : '+escapeHtml(q)+'</h2>'+links+showSpellingSuggestions(q,suggestions)+'<p class="source-note">KYRON recherche maintenant dans le contenu des pages encyclopédiques, pas seulement dans leurs titres. Pour une recherche complète du Web, utilise aussi Google, Bing ou DuckDuckGo.</p>'+pages.map(page=>'<article class="result">'+(page.thumbnail?.source?'<img loading="lazy" src="'+escapeHtml(page.thumbnail.source)+'" alt="">':'')+'<div><h3>'+escapeHtml(page.title)+'</h3><p>'+escapeHtml(page.extract||"Résumé indisponible.")+'</p><a href="'+escapeHtml(page.fullurl||"https://fr.wikipedia.org")+'" target="_blank" rel="noopener noreferrer">Lire la page ↗</a></div></article>').join("");
 }
-
 /* RÉSUMÉS FRANÇAIS — SYNOPSIS D'ANIMÉS */
 const frenchSummaryCache = new Map();
 
@@ -857,48 +849,51 @@ async function searchCommons(q,mode){
  const pinLink=pinterestSearchUrl(q);
  const googleImages="https://www.google.com/search?tbm=isch&q="+encodeURIComponent(q);
  const videoLinks='<div class="video-search-links"><a href="https://www.youtube.com/results?search_query='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">YouTube ↗</a><a href="https://vimeo.com/search?q='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Vimeo ↗</a><a href="https://www.dailymotion.com/search/'+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Dailymotion ↗</a></div>';
-
  if(!isVideo){
-  const url=new URL("https://api.openverse.org/v1/images/");
-  url.searchParams.set("q",q);
-  url.searchParams.set("page_size","20");
-  url.searchParams.set("mature","false");
-  url.searchParams.set("filter_dead","true");
-  const data=await fetchJson(url.toString());
-  const images=(data.results||[]).filter(item=>item.thumbnail||item.url).slice(0,20);
+  const openUrl=new URL("https://api.openverse.org/v1/images/");
+  openUrl.searchParams.set("q",q);openUrl.searchParams.set("page_size","24");openUrl.searchParams.set("page","1");openUrl.searchParams.set("mature","false");openUrl.searchParams.set("filter_dead","true");
+  const commonsUrl=new URL("https://commons.wikimedia.org/w/api.php");
+  const cp={action:"query",generator:"search",gsrsearch:q+" filemime:bitmap",gsrnamespace:"6",gsrlimit:"20",prop:"imageinfo",iiprop:"url|extmetadata",iiurlwidth:"640",format:"json",origin:"*"};
+  Object.entries(cp).forEach(([k,v])=>commonsUrl.searchParams.set(k,v));
+  const settled=await Promise.allSettled([fetchJson(openUrl.toString()),fetchJson(commonsUrl.toString())]);
+  const openImages=settled[0].status==="fulfilled"?(settled[0].value.results||[]):[];
+  const commonsPages=settled[1].status==="fulfilled"?Object.values(settled[1].value.query?.pages||[]):[];
+  const combined=[];
+  openImages.forEach(item=>combined.push({title:item.title||"Image sans titre",creator:item.creator||"Auteur non indiqué",license:(item.license||"À vérifier").toUpperCase()+(item.license_version?" "+item.license_version:""),source:item.foreign_landing_url||item.detail_url||item.url,image:item.thumbnail||item.url,origin:"Openverse"}));
+  commonsPages.forEach(page=>{
+   const info=page.imageinfo?.[0];if(!info)return;
+   const meta=info.extmetadata||{};
+   const creator=(meta.Artist?.value||"").replace(/<[^>]*>/g," ").trim()||"Auteur non indiqué";
+   const license=(meta.LicenseShortName?.value||"Licence à vérifier").replace(/<[^>]*>/g," ").trim();
+   combined.push({title:page.title||"Image Wikimedia",creator,license,source:info.descriptionurl||info.url,image:info.thumburl||info.url,origin:"Wikimedia Commons"});
+  });
+  const seen=new Set();
+  const images=combined.filter(item=>item.image&&item.source&&!seen.has(item.image)&&(seen.add(item.image),true)).slice(0,30);
   const suggestions=await getSearchSuggestions(q);
+  const links='<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Pinterest ↗</a><a href="'+googleImages+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div>';
   if(!images.length){
-   results.innerHTML='<h2 class="results-title">Images : '+escapeHtml(q)+'</h2><div class="status">Aucune image libre n’a été trouvée pour cette recherche. Essaie avec des mots plus simples ou consulte les moteurs ci-dessous.</div>'+showSpellingSuggestions(q,suggestions)+'<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Pinterest ↗</a><a href="'+googleImages+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div>';
+   results.innerHTML='<h2 class="results-title">Images : '+escapeHtml(q)+'</h2><div class="status">Aucun résultat d’image n’a pu être récupéré depuis les catalogues libres. Tu peux consulter les moteurs externes.</div>'+showSpellingSuggestions(q,suggestions)+links;
    return;
   }
-  results.innerHTML='<h2 class="results-title">Images trouvées pour : '+escapeHtml(q)+'</h2>'+showSpellingSuggestions(q,suggestions)+'<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Pinterest ↗</a><a href="'+googleImages+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div><p class="source-note">Images issues d’Openverse, un moteur de médias sous licences ouvertes. Vérifie toujours la licence et les conditions de réutilisation sur la page source.</p><div class="image-grid">'+images.map(item=>{
-   const title=item.title||"Image sans titre";
-   const author=item.creator||"Auteur non indiqué";
-   const license=(item.license||"Licence à vérifier").toUpperCase()+(item.license_version?" "+item.license_version:"");
-   const source=item.foreign_landing_url||item.detail_url||item.url;
-   const image=item.thumbnail||item.url;
-   return '<article class="image-card"><a href="'+escapeHtml(source)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" referrerpolicy="no-referrer" src="'+escapeHtml(image)+'" alt="'+escapeHtml(title)+'"></a><div class="card-info"><h3>'+escapeHtml(title)+'</h3><p>Crédit : '+escapeHtml(author)+'</p><p>Licence : '+escapeHtml(license)+'</p><a href="'+escapeHtml(source)+'" target="_blank" rel="noopener noreferrer">Source et conditions ↗</a></div></article>';
-  }).join("")+'</div>';
+  results.innerHTML='<h2 class="results-title">Images : '+escapeHtml(q)+'</h2><p class="source-note">KYRON rassemble maintenant des images d’Openverse et de Wikimedia Commons. Les résultats peuvent contenir des homonymes : vérifie le sujet, le crédit et la licence sur la page d’origine.</p>'+links+showSpellingSuggestions(q,suggestions)+'<div class="image-grid">'+images.map(item=>'<article class="image-card"><a href="'+escapeHtml(item.source)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" referrerpolicy="no-referrer" src="'+escapeHtml(item.image)+'" alt="'+escapeHtml(item.title)+'"></a><div class="card-info"><h3>'+escapeHtml(item.title)+'</h3><p>Crédit : '+escapeHtml(item.creator)+'</p><p>Licence : '+escapeHtml(item.license)+'</p><p>Catalogue : '+item.origin+'</p><a href="'+escapeHtml(item.source)+'" target="_blank" rel="noopener noreferrer">Voir l’original ↗</a></div></article>').join("")+'</div>';
   return;
  }
-
- const term=q.replace(/["\\]/g," ").trim();
- const archiveQuery='mediatype:movies AND (title:"'+term+'" OR subject:"'+term+'" OR description:"'+term+'")';
+ const term=q.replace(/["\\]/g," ").trim().split(/\s+/).slice(0,8).join(" ");
+ const archiveQuery='mediatype:movies AND (title:('+term+') OR subject:('+term+'))';
  const archiveUrl=new URL("https://archive.org/advancedsearch.php");
  archiveUrl.searchParams.set("q",archiveQuery);
  ["identifier","title","creator","year","description"].forEach(field=>archiveUrl.searchParams.append("fl[]",field));
- archiveUrl.searchParams.set("rows","12");
- archiveUrl.searchParams.set("output","json");
+ archiveUrl.searchParams.set("rows","20");archiveUrl.searchParams.set("output","json");archiveUrl.searchParams.set("sort[]","downloads desc");
  let docs=[];
- try{
-  const archiveData=await fetchJson(archiveUrl.toString());
-  docs=(archiveData.response?.docs||[]).filter(item=>item.identifier);
- }catch(error){console.warn("Recherche vidéo Internet Archive indisponible",error)}
+ try{const data=await fetchJson(archiveUrl.toString());docs=(data.response?.docs||[]).filter(item=>item.identifier);}
+ catch(error){console.warn("Recherche vidéo Internet Archive indisponible",error);}
+ const seenIds=new Set();
+ docs=docs.filter(item=>!seenIds.has(item.identifier)&&(seenIds.add(item.identifier),true));
  if(!docs.length){
-  results.innerHTML='<h2 class="results-title">Vidéos : '+escapeHtml(q)+'</h2>'+videoLinks+'<div class="status">Aucune vidéo intégrable n’a été trouvée dans la vidéothèque consultée pour cette recherche. Les liens ci-dessus ouvrent les résultats des plateformes vidéo.</div><p class="source-note">KYRON ne récupère pas les vidéos protégées depuis ces plateformes : tu peux les regarder directement sur leurs sites.</p>';
+  results.innerHTML='<h2 class="results-title">Vidéos : '+escapeHtml(q)+'</h2>'+videoLinks+'<div class="status">Aucune vidéo publique correspondante n’a été trouvée dans Internet Archive. Les liens ci-dessus permettent d’élargir la recherche sur les plateformes vidéo.</div><p class="source-note">Les vidéos YouTube, Vimeo et Dailymotion s’ouvrent sur leurs plateformes d’origine. KYRON ne contourne pas leurs règles d’accès.</p>';
   return;
  }
- results.innerHTML='<h2 class="results-title">Vidéos trouvées pour : '+escapeHtml(q)+'</h2>'+videoLinks+'<p class="source-note">Résultats de la vidéothèque Internet Archive. La disponibilité du lecteur dépend de l’élément et de ses conditions d’accès.</p><div class="image-grid">'+docs.map(item=>{
+ results.innerHTML='<h2 class="results-title">Vidéos : '+escapeHtml(q)+'</h2>'+videoLinks+'<p class="source-note">Vidéothèque publique Internet Archive. Les lecteurs sont intégrés depuis leur source ; la lecture dépend de la disponibilité de chaque vidéo.</p><div class="image-grid">'+docs.map(item=>{
   const title=item.title||"Vidéo sans titre";
   const creator=Array.isArray(item.creator)?item.creator.join(", "):(item.creator||"Créateur non indiqué");
   const year=item.year||"Date non indiquée";
@@ -906,7 +901,7 @@ async function searchCommons(q,mode){
   const shortDescription=description.replace(/<[^>]*>/g," ").replace(/\s+/g," ").slice(0,180);
   const embed="https://archive.org/embed/"+encodeURIComponent(item.identifier);
   const details="https://archive.org/details/"+encodeURIComponent(item.identifier);
-  return '<article class="image-card video-card"><iframe loading="lazy" title="'+escapeHtml(title)+'" src="'+embed+'" width="100%" height="220" frameborder="0" allowfullscreen></iframe><div class="card-info"><h3>'+escapeHtml(title)+'</h3><p>Créateur : '+escapeHtml(creator)+'</p><p>Année : '+escapeHtml(year)+'</p>'+(shortDescription?'<p>'+escapeHtml(shortDescription)+'</p>':'')+'<a href="'+details+'" target="_blank" rel="noopener noreferrer">Ouvrir la vidéo et ses informations ↗</a></div></article>';
+  return '<article class="image-card video-card"><iframe loading="lazy" title="'+escapeHtml(title)+'" src="'+embed+'" width="100%" height="230" frameborder="0" allowfullscreen referrerpolicy="no-referrer"></iframe><div class="card-info"><h3>'+escapeHtml(title)+'</h3><p>Créateur : '+escapeHtml(creator)+'</p><p>Année : '+escapeHtml(year)+'</p>'+(shortDescription?'<p>'+escapeHtml(shortDescription)+'</p>':'')+'<a href="'+details+'" target="_blank" rel="noopener noreferrer">Détails et lecture ↗</a></div></article>';
  }).join("")+'</div>';
 }
 document.querySelectorAll(".quick-searches button").forEach(button=>{
