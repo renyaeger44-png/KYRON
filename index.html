@@ -522,18 +522,39 @@ async function searchWeb(q){
  const url=new URL("https://fr.wikipedia.org/w/api.php");
  const params={action:"query",generator:"search",gsrsearch:q,gsrnamespace:"0",gsrlimit:"12",prop:"extracts|pageimages|info",exintro:"1",explaintext:"1",exsentences:"4",piprop:"thumbnail",pithumbsize:"480",inprop:"url",format:"json",origin:"*"};
  Object.entries(params).forEach(([key,value])=>url.searchParams.set(key,value));
- const data=await fetchJson(url.toString());
- const pages=Object.values(data.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0));
+ const words=q.replace(/[()+\\[\\]{}^~*?:\\\\"]/g," ").trim().split(/\\s+/).filter(Boolean).slice(0,8);
+ const archiveQuery='mediatype:texts AND ('+words.map(word=>'title:('+word+') OR subject:('+word+')').join(" OR ")+')';
+ const archiveUrl=new URL("https://archive.org/advancedsearch.php");
+ archiveUrl.searchParams.set("q",archiveQuery);
+ ["identifier","title","creator","year","description"].forEach(field=>archiveUrl.searchParams.append("fl[]",field));
+ archiveUrl.searchParams.set("rows","12");archiveUrl.searchParams.set("output","json");archiveUrl.searchParams.set("sort[]","downloads desc");
+ const settled=await Promise.allSettled([fetchJson(url.toString()),fetchJson(archiveUrl.toString())]);
+ const wikiData=settled[0].status==="fulfilled"?settled[0].value:{};
+ const pages=Object.values(wikiData.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0));
+ const archiveDocs=settled[1].status==="fulfilled"?(settled[1].value.response?.docs||[]):[];
  const google="https://www.google.com/search?q="+encodeURIComponent(q);
  const bing="https://www.bing.com/search?q="+encodeURIComponent(q);
  const duck="https://duckduckgo.com/?q="+encodeURIComponent(q);
  const links='<div class="web-tools"><a href="'+google+'" target="_blank" rel="noopener noreferrer">Google ↗</a><a href="'+bing+'" target="_blank" rel="noopener noreferrer">Bing ↗</a><a href="'+duck+'" target="_blank" rel="noopener noreferrer">DuckDuckGo ↗</a></div>';
  const suggestions=await getSearchSuggestions(q);
- if(!pages.length){
-  results.innerHTML='<h2 class="results-title">Recherche Web : '+escapeHtml(q)+'</h2>'+links+'<div class="status">Aucun résultat encyclopédique trouvé. Essaie une autre formulation ou ouvre l’un des moteurs Web.</div>'+showSpellingSuggestions(q,suggestions);
-  return;
+ let html='<h2 class="results-title">Résultats Web : '+escapeHtml(q)+'</h2>'+links+showSpellingSuggestions(q,suggestions);
+ if(pages.length){
+  html+='<h3 class="results-title">Encyclopédie — Wikipédia</h3>'+pages.map(page=>'<article class="result">'+(page.thumbnail?.source?'<img loading="lazy" src="'+escapeHtml(page.thumbnail.source)+'" alt="">':'')+'<div><h3>'+escapeHtml(page.title)+'</h3><p>'+escapeHtml(page.extract||"Résumé indisponible.")+'</p><a href="'+escapeHtml(page.fullurl||"https://fr.wikipedia.org")+'" target="_blank" rel="noopener noreferrer">Lire la page ↗</a></div></article>').join("");
  }
- results.innerHTML='<h2 class="results-title">Résultats Web : '+escapeHtml(q)+'</h2>'+links+showSpellingSuggestions(q,suggestions)+'<p class="source-note">KYRON recherche maintenant dans le contenu des pages encyclopédiques, pas seulement dans leurs titres. Pour une recherche complète du Web, utilise aussi Google, Bing ou DuckDuckGo.</p>'+pages.map(page=>'<article class="result">'+(page.thumbnail?.source?'<img loading="lazy" src="'+escapeHtml(page.thumbnail.source)+'" alt="">':'')+'<div><h3>'+escapeHtml(page.title)+'</h3><p>'+escapeHtml(page.extract||"Résumé indisponible.")+'</p><a href="'+escapeHtml(page.fullurl||"https://fr.wikipedia.org")+'" target="_blank" rel="noopener noreferrer">Lire la page ↗</a></div></article>').join("");
+ if(archiveDocs.length){
+  html+='<h3 class="results-title">Documents et archives publiques — Internet Archive</h3>'+archiveDocs.filter(item=>item.identifier).map(item=>{
+   const title=item.title||"Document sans titre";
+   const creator=Array.isArray(item.creator)?item.creator.join(", "):(item.creator||"Auteur non indiqué");
+   const year=item.year||"Date non indiquée";
+   const description=Array.isArray(item.description)?item.description.join(" "):(item.description||"");
+   const summary=description.replace(/<[^>]*>/g," ").replace(/\\s+/g," ").slice(0,220);
+   const details="https://archive.org/details/"+encodeURIComponent(item.identifier);
+   return '<article class="result"><div><h3>'+escapeHtml(title)+'</h3><p>Auteur : '+escapeHtml(creator)+' · '+escapeHtml(year)+'</p>'+(summary?'<p>'+escapeHtml(summary)+'</p>':'')+'<a href="'+details+'" target="_blank" rel="noopener noreferrer">Consulter la source ↗</a></div></article>';
+  }).join("");
+ }
+ if(!pages.length&&!archiveDocs.length) html+='<div class="status">Aucun résultat récupérable depuis les catalogues intégrés pour cette recherche. Essaie les moteurs externes ci-dessus.</div>';
+ html+='<p class="source-note">KYRON rassemble ici des résultats de Wikipédia et des documents publics d’Internet Archive. Google, Bing et DuckDuckGo ouvrent leurs propres résultats. Certains sites exigent une consultation sur leur plateforme ; KYRON ne contourne pas les accès, abonnements ou protections.</p>';
+ results.innerHTML=html;
 }
 /* RÉSUMÉS FRANÇAIS — SYNOPSIS D'ANIMÉS */
 const frenchSummaryCache = new Map();
