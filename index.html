@@ -483,17 +483,19 @@ async function searchAnime(q){
 }
 
 /* RECHERCHE, LECTURE ET TÉLÉCHARGEMENT DES EBOOKS */
+const ebookPublicAccess = new Map();
 function openEbookReader(title, archiveId){
  const panel = document.getElementById("ebookReader");
  const frame = document.getElementById("readerFrame");
  const heading = document.getElementById("readerTitle");
  const downloads = document.getElementById("downloadOptions");
  heading.textContent = title || "Lecture du livre";
+ panel.dataset.public = ebookPublicAccess.get(archiveId) ? "1" : "0";
  downloads.innerHTML = '<p>Recherche des formats disponibles...</p>';
  panel.classList.add("open");
  document.body.style.overflow = "hidden";
  frame.src = "https://archive.org/embed/" + encodeURIComponent(archiveId);
- loadEbookDownloads(archiveId, downloads);
+ loadEbookDownloads(archiveId, downloads, panel.dataset.public === "1");
 }
 function closeEbookReader(){
  document.getElementById("ebookReader").classList.remove("open");
@@ -508,7 +510,11 @@ document.getElementById("ebookReader").addEventListener("click",event=>{
 document.addEventListener("keydown",event=>{
  if(event.key === "Escape") closeEbookReader();
 });
-async function loadEbookDownloads(identifier, container){
+async function loadEbookDownloads(identifier, container, isPublic){
+ if(!isPublic){
+  container.innerHTML = '<p>Le téléchargement direct n’est affiché que pour les livres dont l’accès public est confirmé. Consulte la bibliothèque pour les options d’emprunt autorisées.</p>';
+  return;
+ }
  try{
   const data = await fetchJson("https://archive.org/metadata/" + encodeURIComponent(identifier));
   const files = data.files || [];
@@ -565,6 +571,7 @@ async function searchEbooks(q){
   const access = book.ebook_access || "no_ebook";
   const archiveId = Array.isArray(book.ia) ? book.ia[0] : "";
   const isPublic = access === "public";
+  if(archiveId) ebookPublicAccess.set(archiveId,isPublic);
   const canBorrow = access === "borrowable" || access === "printdisabled";
   const accessText = isPublic ? "Lecture publique" :
    canBorrow ? "Emprunt ou accès soumis à conditions" :
