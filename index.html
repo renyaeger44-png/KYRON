@@ -307,6 +307,25 @@ header{position:relative}
 .spell-suggestions{background:linear-gradient(120deg,#162943,#18233d)}
 @media(max-width:560px){body{background-attachment:scroll}.search{border-radius:18px}.search input{color:#101827!important;background:#fff!important}}
 
+
+/* FOND D'ECRAN KYRON — vagues bleues et réseau lumineux */
+body{
+ background-color:#07152d!important;
+ background-image:linear-gradient(180deg,rgba(4,10,22,.12),rgba(4,10,22,.24)),url("./assets/kyron-background.svg")!important;
+ background-size:cover!important;
+ background-position:center center!important;
+ background-repeat:no-repeat!important;
+ background-attachment:fixed!important;
+}
+body:before{display:none!important;content:none!important}
+@media(max-width:560px){
+ body{
+  background-attachment:fixed!important;
+  background-position:center center!important;
+  background-size:cover!important;
+ }
+}
+
 </style>
 </head>
 
