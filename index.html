@@ -645,17 +645,22 @@ async function searchAnime(q){
   results.innerHTML='<h2 class="results-title">Animés</h2><div class="status">Aucun animé correspondant trouvé. Essaie un autre titre ou consulte les catalogues partenaires.</div><div class="source-links"><a href="https://anilist.co/search/anime?search='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">AniList ↗</a><a href="https://kitsu.io/anime?filter[text]='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Kitsu ↗</a></div>';
   return;
  }
- const cards=anime.slice(0,18).map(item=>{
+ const cards=(await Promise.all(anime.slice(0,18).map(async item=>{
   const title=item.title?.english||item.title?.romaji||item.title?.native||"Titre inconnu";
   const image=item.coverImage?.large||item.coverImage?.medium||"";
-  const description=String(item.description||"Synopsis non disponible.").replace(/<br\s*\/?>/gi," ").replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").slice(0,520);
+  /* Ne jamais afficher le synopsis brut d'AniList/Kitsu : il est souvent en anglais. */
+  let description=await getFrenchAnimeSummary(title);
+  if(!description||description==="Résumé français indisponible pour cet animé."){
+   description="Aucun synopsis français fiable n’est disponible pour le moment.";
+  }
+  description=String(description).replace(/<br\s*\/?>/gi," ").replace(/<[^>]*>/g," ").slice(0,520);
   const genres=(item.genres||[]).map(frenchGenre).join(", ")||"Non précisés";
   const year=item.seasonYear||"Non précisée";
   const episodes=item.episodes??"Non précisé";
   const score=item.averageScore!=null?(Number(item.averageScore)/10).toFixed(1)+"/10":"Non disponible";
   const link=item.siteUrl||"https://anilist.co/search/anime?search="+encodeURIComponent(title);
   return '<article class="anime-card">'+(image?'<img src="'+escapeHtml(image)+'" alt="'+escapeHtml(title)+'" loading="lazy" referrerpolicy="no-referrer">':'')+'<div class="card-info"><h3>'+escapeHtml(title)+'</h3><p>'+escapeHtml(description)+'</p><p>Épisodes : '+escapeHtml(episodes)+'</p><p>Année : '+escapeHtml(year)+'</p><p>Genres : '+escapeHtml(genres)+'</p><p>Note : '+escapeHtml(score)+'</p><a href="'+escapeHtml(link)+'" target="_blank" rel="noopener noreferrer">Fiche complète ↗</a></div></article>';
- }).join("");
+ }))).join("");
  results.innerHTML='<h2 class="results-title">Animés trouvés</h2><p class="source-note">Catalogue : '+source+'. Les fiches et images restent attribuées à leur source. La disponibilité du streaming dépend des plateformes et de ton pays.</p><div class="source-links"><a href="https://www.crunchyroll.com/fr/" target="_blank" rel="noopener noreferrer">Crunchyroll ↗</a><a href="https://www.animationdigitalnetwork.fr/" target="_blank" rel="noopener noreferrer">ADN ↗</a><a href="https://www.netflix.com/" target="_blank" rel="noopener noreferrer">Netflix ↗</a></div><div class="anime-grid">'+cards+'</div>';
 }
 
