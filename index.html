@@ -613,6 +613,29 @@ async function getFrenchAnimeSummary(title){
  }
 }
 
+/* SYNOPSIS FRANÇAIS DES MANGAS */
+const frenchMangaSummaryCache = new Map();
+async function getFrenchMangaSummary(title){
+ const key=String(title||"").trim().toLowerCase();
+ if(!key)return "Résumé français indisponible pour ce manga.";
+ if(frenchMangaSummaryCache.has(key))return frenchMangaSummaryCache.get(key);
+ try{
+  const url=new URL("https://fr.wikipedia.org/w/api.php");
+  const params={action:"query",generator:"search",gsrsearch:title+" manga",gsrnamespace:"0",gsrlimit:"5",prop:"extracts",exintro:"1",explaintext:"1",exsentences:"4",format:"json",origin:"*"};
+  Object.entries(params).forEach(([k,v])=>url.searchParams.set(k,v));
+  const data=await fetchJson(url.toString());
+  const pages=Object.values(data.query?.pages||{});
+  const wanted=normalizeKYRON(title);
+  const page=pages.find(item=>normalizeKYRON(item.title)===wanted)||pages.find(item=>normalizeKYRON(item.title).includes(wanted));
+  const summary=String(page?.extract||"").trim();
+  const result=summary||"Aucun synopsis français fiable n’est disponible pour ce manga pour le moment.";
+  frenchMangaSummaryCache.set(key,result);
+  return result;
+ }catch(error){
+  return "Aucun synopsis français fiable n’est disponible pour ce manga pour le moment.";
+ }
+}
+
 /* GENRES D'ANIMÉS EN FRANÇAIS */
 function frenchGenre(name){
  const map = {Action:'Action',Adventure:'Aventure',Comedy:'Comédie',Drama:'Drame',Fantasy:'Fantaisie',Horror:'Horreur',Mystery:'Mystère',Romance:'Romance','Sci-Fi':'Science-fiction','Slice of Life':'Tranche de vie',Sports:'Sport',Supernatural:'Surnaturel',Suspense:'Suspense','Award Winning':'Primé','Avant Garde':'Avant-garde',Gourmet:'Cuisine',Music:'Musique',School:'École',Historical:'Historique',Mecha:'Mécha',Military:'Militaire',Psychological:'Psychologique',Samurai:'Samouraï',Space:'Espace','Super Power':'Super-pouvoirs',Vampire:'Vampires'};
@@ -841,20 +864,20 @@ async function searchManga(q){
  const docs=tasks[2].status==="fulfilled"?(tasks[2].value.response?.docs||[]).filter(item=>item.identifier):[];
  let html='<h2 class="results-title">Mangas & scans : '+escapeHtml(q)+'</h2><div class="source-links"><a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus ↗</a><a href="https://www.webtoons.com/fr/" target="_blank" rel="noopener noreferrer">WEBTOON ↗</a><a href="https://www.viz.com/shonenjump" target="_blank" rel="noopener noreferrer">VIZ / Shonen Jump ↗</a></div>';
  if(ani.length){
-  html+='<h3 class="results-title">Catalogue manga — AniList</h3><div class="book-grid">'+ani.slice(0,12).map(item=>{
+  html+='<h3 class="results-title">Catalogue manga — AniList</h3><div class="book-grid">'+(await Promise.all(ani.slice(0,12).map(async item=>{
    const title=item.title?.english||item.title?.romaji||item.title?.native||"Titre inconnu";
    const cover=item.coverImage?.large||item.coverImage?.medium||"";
-   const description=String(item.description||"Synopsis non disponible.").replace(/<br\s*\/?>/gi," ").replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").slice(0,260);
+   const description=await getFrenchMangaSummary(title);
    const genres=(item.genres||[]).map(frenchGenre).join(", ")||"Non précisés";
    const link=item.siteUrl||"https://anilist.co/search/manga?search="+encodeURIComponent(title);
    return '<article class="book-card">'+(cover?'<img src="'+escapeHtml(cover)+'" alt="'+escapeHtml(title)+'" loading="lazy" referrerpolicy="no-referrer">':'')+'<div class="card-info"><h3>'+escapeHtml(title)+'</h3><p>'+escapeHtml(description)+'</p><p>Genres : '+escapeHtml(genres)+'</p><p>Chapitres : '+escapeHtml(item.chapters??"Non précisé")+' · Volumes : '+escapeHtml(item.volumes??"Non précisé")+'</p><a href="'+escapeHtml(link)+'" target="_blank" rel="noopener noreferrer">Voir la fiche ↗</a></div></article>';
-  }).join("")+'</div>';
+  }))).join("")+'</div>';
  }
  if(dex.length){
   html+='<h3 class="results-title">Catalogue et disponibilité — MangaDex</h3><div class="book-grid">'+dex.slice(0,12).map(item=>{
    const attr=item.attributes||{};
    const title=attr.title?.en||Object.values(attr.title||{})[0]||"Titre sans nom";
-   const description=attr.description?.en||"Description non disponible.";
+   const description=attr.description?.fr||"Aucun synopsis français fiable n’est disponible pour ce manga pour le moment.";
    const coverRel=(item.relationships||[]).find(rel=>rel.type==="cover_art");
    const cover=coverRel?.attributes?.fileName? "https://uploads.mangadex.org/covers/"+encodeURIComponent(item.id)+"/"+encodeURIComponent(coverRel.attributes.fileName)+".256.jpg":"";
    const link="https://mangadex.org/title/"+encodeURIComponent(item.id);
@@ -956,7 +979,15 @@ async function searchCommons(q,mode){
    combined.push({title:page.title||"Image Wikimedia",creator,license,source:info.descriptionurl||info.url,image:info.thumburl||info.url,origin:"Wikimedia Commons"});
   });
   const seen=new Set();
-  const images=combined.filter(item=>item.image&&item.source&&!seen.has(item.image)&&(seen.add(item.image),true)).slice(0,30);
+  /* Filtrer les homonymes et les documents sans rapport avec la recherche. */
+  const ignored=new Set(["season","saison","image","images","picture","pictures","poster","wallpaper","hd","the","and","for","of","a","an"]);
+  const wantedTokens=normalizeKYRON(q).split(" ").filter(token=>token&&!ignored.has(token)&&!/^[0-9]+$/.test(token));
+  const relevant=item=>{
+   const haystack=normalizeKYRON([item.title,item.creator].join(" "));
+   const matches=wantedTokens.filter(token=>haystack.includes(token)).length;
+   return !wantedTokens.length||(wantedTokens.length===1?matches===1:matches>=Math.min(2,wantedTokens.length));
+  };
+  const images=combined.filter(item=>item.image&&item.source&&relevant(item)&&!seen.has(item.image)&&(seen.add(item.image),true)).slice(0,24);
   const suggestions=await getSearchSuggestions(q);
   const links='<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Pinterest ↗</a><a href="'+googleImages+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div>';
   if(!images.length){
