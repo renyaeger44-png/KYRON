@@ -326,6 +326,26 @@ body:before{display:none!important;content:none!important}
  }
 }
 
+
+/* ASSISTANT CONVERSATIONNEL KYRON */
+#kyronAssistantLaunch{position:fixed;right:18px;bottom:20px;z-index:1200;border:1px solid #75dfff;border-radius:999px;padding:14px 18px;background:linear-gradient(135deg,#2878ed,#1746b8);color:#fff;font-weight:800;box-shadow:0 8px 28px #0008}
+#kyronAssistantPanel{display:none;position:fixed;inset:0;z-index:1300;background:#050b16dd;padding:12px}
+#kyronAssistantPanel.open{display:flex;align-items:flex-end;justify-content:center}
+.kyron-chat{width:min(100%,620px);height:min( min(780px, calc(100dvh - 24px)), 780px);background:#0e1b2e;border:1px solid #355173;border-radius:18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 55px #0009}
+.kyron-chat-head{display:flex;justify-content:space-between;align-items:center;padding:15px;border-bottom:1px solid #30415d}
+.kyron-chat-head h2{font-size:18px;margin:0}.kyron-chat-head p{font-size:12px;color:#9fb2ce;margin:5px 0 0}
+.kyron-chat-close{background:#203653;color:#fff;border:0;border-radius:9px;padding:9px 12px}
+#kyronChatMessages{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.kyron-chat-msg{max-width:88%;padding:11px 13px;border-radius:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.kyron-chat-msg.user{align-self:flex-end;background:#205db5;color:#fff}
+.kyron-chat-msg.assistant{align-self:flex-start;background:#1a2b43;color:#e7f0ff}
+.kyron-chat-status{font-size:12px;color:#9fb2ce;padding:0 14px 8px;min-height:18px}
+.kyron-chat-form{display:flex;gap:8px;padding:12px;border-top:1px solid #30415d;background:#0a1525}
+#kyronChatInput{flex:1;min-width:0;resize:none;max-height:120px;border:1px solid #405878;border-radius:12px;padding:12px;background:#fff;color:#142033;font-size:15px}
+#kyronChatSend{border:0;border-radius:11px;padding:0 16px;background:#2878ed;color:#fff;font-weight:bold}
+#kyronChatSend:disabled{opacity:.55}
+@media(max-width:560px){#kyronAssistantLaunch{right:12px;bottom:14px;padding:12px 15px}.kyron-chat{height:calc(100dvh - 24px);border-radius:16px}.kyron-chat-form{padding:9px}}
+
 </style>
 </head>
 
@@ -1095,6 +1115,79 @@ form.addEventListener("submit",async event=>{
  }
 });
 
+
+/* ASSISTANT IA KYRON — connexion au Worker Cloudflare */
+(()=>{
+ const endpoint="https://kyron-assistant.renyaeger44.workers.dev";
+ const panel=document.getElementById("kyronAssistantPanel");
+ const launch=document.getElementById("kyronAssistantLaunch");
+ const close=document.getElementById("kyronChatClose");
+ const form=document.getElementById("kyronChatForm");
+ const input=document.getElementById("kyronChatInput");
+ const send=document.getElementById("kyronChatSend");
+ const messagesBox=document.getElementById("kyronChatMessages");
+ const status=document.getElementById("kyronChatStatus");
+ const history=[];
+ const addMessage=(role,content)=>{
+  const node=document.createElement("div");
+  node.className="kyron-chat-msg "+role;
+  node.textContent=content;
+  messagesBox.appendChild(node);
+  messagesBox.scrollTop=messagesBox.scrollHeight;
+ };
+ const open=()=>{panel.classList.add("open");document.body.style.overflow="hidden";input.focus();};
+ const shut=()=>{panel.classList.remove("open");document.body.style.overflow="";launch.focus();};
+ launch.addEventListener("click",open);
+ close.addEventListener("click",shut);
+ panel.addEventListener("click",event=>{if(event.target===panel)shut();});
+ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&panel.classList.contains("open"))shut();});
+ form.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const message=input.value.trim();
+  if(!message||send.disabled)return;
+  addMessage("user",message);
+  history.push({role:"user",content:message});
+  input.value="";
+  send.disabled=true;
+  status.textContent="KYRON réfléchit…";
+  try{
+   const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-10)})});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.error||("Erreur serveur ("+response.status+")."));
+   if(typeof data.response!=="string"||!data.response.trim())throw new Error("KYRON n'a pas renvoyé de réponse.");
+   history.push({role:"assistant",content:data.response});
+   addMessage("assistant",data.response);
+   status.textContent="";
+  }catch(error){
+   status.textContent=error.message||"Connexion impossible. Réessaie.";
+   history.pop();
+  }finally{
+   send.disabled=false;
+   input.focus();
+  }
+ });
+ input.addEventListener("keydown",event=>{
+  if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();form.requestSubmit();}
+ });
+})();
+
 </script>
+
+<button id="kyronAssistantLaunch" type="button" aria-haspopup="dialog" aria-controls="kyronAssistantPanel">✦ Assistant KYRON</button>
+<section id="kyronAssistantPanel" role="dialog" aria-modal="true" aria-labelledby="kyronChatTitle">
+ <div class="kyron-chat">
+  <header class="kyron-chat-head">
+   <div><h2 id="kyronChatTitle">✦ Assistant KYRON</h2><p>Pose-moi tes questions.</p></div>
+   <button class="kyron-chat-close" id="kyronChatClose" type="button">Fermer ✕</button>
+  </header>
+  <div id="kyronChatMessages" aria-live="polite"><div class="kyron-chat-msg assistant">Bonjour ! Je suis KYRON. Comment puis-je t'aider ?</div></div>
+  <div id="kyronChatStatus" class="kyron-chat-status" role="status"></div>
+  <form id="kyronChatForm" class="kyron-chat-form">
+   <textarea id="kyronChatInput" rows="1" maxlength="2500" placeholder="Écris ton message…" aria-label="Message à KYRON" required></textarea>
+   <button id="kyronChatSend" type="submit">Envoyer</button>
+  </form>
+ </div>
+</section>
+
 </body>
 </html>
