@@ -63,12 +63,22 @@ export default {
           ...safeMessages
         ],
         max_tokens: 900,
-        temperature: 0.6
+        temperature: 0.6,
+        chat_template_kwargs: { enable_thinking: false }
       });
 
-      const responseText = typeof answer?.response === "string"
-        ? answer.response.trim()
+      // Gemma 4 renvoie le texte dans choices[0].message.content.
+      // Les anciens modèles Workers AI utilisent parfois answer.response.
+      const choiceContent = Array.isArray(answer?.choices)
+        ? answer.choices
+            .map(choice => choice?.message?.content)
+            .filter(content => typeof content === "string" && content.trim())
+            .join("\n")
         : "";
+
+      const responseText = (
+        typeof answer?.response === "string" ? answer.response : choiceContent
+      ).trim();
 
       if (!responseText) {
         return json({ error: "KYRON n'a pas reçu de réponse exploitable. Réessaie." }, 502);
