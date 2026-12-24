@@ -341,11 +341,20 @@ body:before{display:none!important;content:none!important}
 .kyron-chat-msg.assistant{align-self:flex-start;background:#1a2b43;color:#e7f0ff;font-weight:400}
 .kyron-chat-msg p{margin:0 0 10px}.kyron-chat-msg p:last-child{margin-bottom:0}.kyron-chat-msg h3{font-size:16px;line-height:1.4;margin:12px 0 7px;color:#fff}.kyron-chat-msg ul{margin:5px 0 10px;padding-left:21px}.kyron-chat-msg li{margin:4px 0}.kyron-chat-msg strong{font-weight:750;color:#fff}.kyron-chat-msg em{font-style:italic;color:#d9e8ff}.kyron-chat-msg hr{border:0;border-top:1px solid #49617f;margin:12px 0}
 .kyron-chat-status{font-size:12px;color:#9fb2ce;padding:0 14px 8px;min-height:18px}
-.kyron-chat-form{display:flex;gap:8px;padding:12px;border-top:1px solid #30415d;background:#0a1525}
+.kyron-chat-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px;border-top:1px solid #30415d;background:#0a1525}
+.kyron-chat-tools{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#kyronAttachButton{border:1px solid #42648f;background:#203653;color:#e7f0ff;border-radius:10px;padding:9px 11px;font-size:13px}
+#kyronWebSearch{accent-color:#2878ed}
+.kyron-web-toggle{display:flex;align-items:center;gap:5px;color:#c8d8ef;font-size:12px}
+#kyronAttachmentList{display:flex;gap:6px;flex-wrap:wrap;width:100%}
+.kyron-file-chip{background:#1a2b43;border:1px solid #42648f;border-radius:8px;padding:6px 8px;color:#dce8fa;font-size:12px}
+.kyron-file-chip button{margin-left:6px;border:0;background:transparent;color:#ffb7b7;font-weight:bold}
+.kyron-chat-sources{margin-top:10px;padding-top:8px;border-top:1px solid #49617f;font-size:12px}
+.kyron-chat-sources a{display:block;color:#8fc2ff;margin:5px 0;overflow-wrap:anywhere}
 #kyronChatInput{flex:1;min-width:0;resize:none;max-height:120px;border:1px solid #405878;border-radius:12px;padding:12px;background:#fff;color:#142033;font-family:Roboto,"Segoe UI",system-ui,sans-serif;font-size:16px;line-height:1.4;letter-spacing:.1px}#kyronChatInput::placeholder{font-family:inherit;color:#66758a;opacity:1}
 #kyronChatSend{border:0;border-radius:11px;padding:0 16px;background:#2878ed;color:#fff;font-weight:bold}
 #kyronChatSend:disabled{opacity:.55}
-@media(max-width:560px){#kyronAssistantLaunch{right:12px;bottom:14px;padding:12px 15px}.kyron-chat{height:calc(100dvh - 24px);border-radius:16px}.kyron-chat-form{padding:9px}}
+@media(max-width:560px){#kyronAssistantLaunch{right:12px;bottom:14px;padding:12px 15px}.kyron-chat{height:calc(100dvh - 24px);border-radius:16px}.kyron-chat-form{padding:9px}#kyronChatSend{min-height:48px;padding:0 12px}.kyron-chat-tools{gap:6px}}
 
 </style>
 </head>
@@ -1129,7 +1138,79 @@ document.addEventListener("DOMContentLoaded",()=>{
  const send=document.getElementById("kyronChatSend");
  const messagesBox=document.getElementById("kyronChatMessages");
  const status=document.getElementById("kyronChatStatus");
+ const attachButton=document.getElementById("kyronAttachButton");
+ const fileInput=document.getElementById("kyronFileInput");
+ const attachmentList=document.getElementById("kyronAttachmentList");
+ const webSearchToggle=document.getElementById("kyronWebSearch");
  const history=[];
+ let selectedFiles=[];
+ attachButton.addEventListener("click",()=>fileInput.click());
+ const renderAttachments=()=>{
+  attachmentList.innerHTML=selectedFiles.map((file,index)=>'<span class="kyron-file-chip">'+escapeHtml(file.name)+' <button type="button" data-remove-file="'+index+'" aria-label="Retirer '+escapeHtml(file.name)+'">×</button></span>').join("");
+ };
+ attachmentList.addEventListener("click",event=>{
+  const remove=event.target.closest("button[data-remove-file]");
+  if(!remove)return;
+  selectedFiles.splice(Number(remove.dataset.removeFile),1);
+  renderAttachments();
+ });
+ fileInput.addEventListener("change",()=>{
+  const incoming=Array.from(fileInput.files||[]);
+  for(const file of incoming){
+   if(selectedFiles.length>=3){status.textContent="Trois fichiers maximum par message.";break;}
+   if(selectedFiles.some(item=>item.name===file.name&&item.size===file.size)){continue;}
+   const allowed=/\.(png|jpe?g|webp|pdf|txt|md|csv|json)$/i.test(file.name);
+   if(!allowed){status.textContent="Format non pris en charge : "+file.name;continue;}
+   const limit=/\.(png|jpe?g|webp)$/i.test(file.name)?2.5*1024*1024:5*1024*1024;
+   if(file.size>limit){status.textContent=file.name+" est trop volumineux. Limite : "+(limit/1024/1024).toFixed(1)+" Mo.";continue;}
+   selectedFiles.push(file);
+  }
+  fileInput.value="";
+  renderAttachments();
+ });
+ const readAsDataURL=file=>new Promise((resolve,reject)=>{
+  const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Lecture impossible : "+file.name));reader.readAsDataURL(file);
+ });
+ const readAsText=file=>new Promise((resolve,reject)=>{
+  const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Lecture impossible : "+file.name));reader.readAsText(file);
+ });
+ const loadPdfJs=()=>new Promise((resolve,reject)=>{
+  if(window.pdfjsLib){resolve(window.pdfjsLib);return;}
+  const script=document.createElement("script");
+  script.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+  script.onload=()=>{if(!window.pdfjsLib){reject(new Error("Le lecteur PDF n'a pas pu démarrer."));return;}window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";resolve(window.pdfjsLib);};
+  script.onerror=()=>reject(new Error("Impossible de charger le lecteur PDF. Vérifie ta connexion."));
+  document.head.appendChild(script);
+ });
+ const extractPdfText=async file=>{
+  const pdfjs=await loadPdfJs();
+  const buffer=await file.arrayBuffer();
+  const pdf=await pdfjs.getDocument({data:buffer}).promise;
+  const chunks=[];
+  const pageCount=Math.min(pdf.numPages,20);
+  for(let pageNo=1;pageNo<=pageCount;pageNo++){
+   const page=await pdf.getPage(pageNo);
+   const content=await page.getTextContent();
+   chunks.push(content.items.map(item=>item.str||"").join(" "));
+  }
+  return "[Document PDF : "+file.name+" | "+pdf.numPages+" page(s), "+pageCount+" analysée(s)]\n"+chunks.join("\n").slice(0,22000);
+ };
+ const prepareAttachments=async files=>{
+  const parts=[];
+  for(const file of files){
+   if(/\.(png|jpe?g|webp)$/i.test(file.name)){
+    const dataUrl=await readAsDataURL(file);
+    parts.push({type:"image_url",image_url:{url:dataUrl,detail:"auto"}});
+   }else if(/\.pdf$/i.test(file.name)){
+    const text=await extractPdfText(file);
+    parts.push({type:"text",text});
+   }else{
+    const text=await readAsText(file);
+    parts.push({type:"text",text:"[Fichier : "+file.name+"]\n"+text.slice(0,12000)});
+   }
+  }
+  return parts;
+ };
  const renderAssistantText=(node,source)=>{
   const lines=String(source||"").replace(/\r/g,"").split("\n");
   const inline=(parent,value)=>{
@@ -1170,6 +1251,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   else node.textContent=content;
   messagesBox.appendChild(node);
   messagesBox.scrollTop=messagesBox.scrollHeight;
+  return node;
  };
  const open=()=>{panel.classList.add("open");document.body.style.overflow="hidden";input.focus();};
  const shut=()=>{panel.classList.remove("open");document.body.style.overflow="";launch.focus();};
@@ -1180,25 +1262,50 @@ document.addEventListener("DOMContentLoaded",()=>{
  form.addEventListener("submit",async event=>{
   event.preventDefault();
   const message=input.value.trim();
-  if(!message||send.disabled)return;
-  addMessage("user",message);
-  history.push({role:"user",content:message});
+  if((!message&&!selectedFiles.length)||send.disabled)return;
+  const filesToSend=selectedFiles.slice();
+  const displayText=message||"Analyse les fichiers joints.";
+  addMessage("user",displayText+(filesToSend.length?"\\n📎 "+filesToSend.map(file=>file.name).join(", "):""));
   input.value="";
   send.disabled=true;
-  status.textContent="KYRON réfléchit…";
+  attachButton.disabled=true;
+  fileInput.disabled=true;
+  status.textContent=filesToSend.length?"Lecture des fichiers…":"KYRON réfléchit…";
   try{
-   const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-8)})});
+   const fileParts=await prepareAttachments(filesToSend);
+   const contentParts=[{type:"text",text:displayText},...fileParts];
+   history.push({role:"user",content:contentParts.length===1?displayText:contentParts});
+   selectedFiles=[];
+   renderAttachments();
+   status.textContent=webSearchToggle.checked?"Recherche sur le Web puis analyse…":"KYRON réfléchit…";
+   const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-8),webSearch:webSearchToggle.checked})});
    const data=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(data.error||("Erreur serveur ("+response.status+")."));
    if(typeof data.response!=="string"||!data.response.trim())throw new Error("KYRON n'a pas renvoyé de réponse.");
    history.push({role:"assistant",content:data.response});
-   addMessage("assistant",data.response);
+   const answerNode=addMessage("assistant",data.response);
+   if(Array.isArray(data.sources)&&data.sources.length){
+    const sourceBox=document.createElement("div");
+    sourceBox.className="kyron-chat-sources";
+    const heading=document.createElement("strong");heading.textContent="Sources consultées";sourceBox.appendChild(heading);
+    data.sources.forEach((source,index)=>{
+     try{
+      const url=new URL(source.url);
+      if(url.protocol!=="https:"&&url.protocol!=="http:")return;
+      const link=document.createElement("a");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";
+      link.textContent="["+ (index+1) +"] "+(source.title||url.hostname);sourceBox.appendChild(link);
+     }catch(e){}
+    });
+    answerNode.appendChild(sourceBox);
+   }
    status.textContent="";
   }catch(error){
    status.textContent=error.message||"Connexion impossible. Réessaie.";
    history.pop();
   }finally{
    send.disabled=false;
+   attachButton.disabled=false;
+   fileInput.disabled=false;
    input.focus();
   }
  });
@@ -1221,7 +1328,13 @@ document.addEventListener("DOMContentLoaded",()=>{
   <div id="kyronChatMessages" aria-live="polite"><div class="kyron-chat-msg assistant">Bonjour ! Je suis KYRON. Comment puis-je t'aider ?</div></div>
   <div id="kyronChatStatus" class="kyron-chat-status" role="status"></div>
   <form id="kyronChatForm" class="kyron-chat-form">
-   <textarea id="kyronChatInput" rows="1" maxlength="2500" placeholder="Écris ton message…" aria-label="Message à KYRON" required></textarea>
+   <div class="kyron-chat-tools">
+    <button id="kyronAttachButton" type="button">📎 Joindre un fichier</button>
+    <input id="kyronFileInput" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain,text/markdown,text/csv,application/json" multiple hidden>
+    <label class="kyron-web-toggle"><input id="kyronWebSearch" type="checkbox"> 🌐 Rechercher sur Internet</label>
+    <div id="kyronAttachmentList" aria-live="polite"></div>
+   </div>
+   <textarea id="kyronChatInput" rows="1" maxlength="2500" placeholder="Écris ton message…" aria-label="Message à KYRON"></textarea>
    <button id="kyronChatSend" type="submit">Envoyer</button>
   </form>
  </div>
