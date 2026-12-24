@@ -336,9 +336,10 @@ body:before{display:none!important;content:none!important}
 .kyron-chat-head h2{font-size:18px;margin:0}.kyron-chat-head p{font-size:12px;color:#9fb2ce;margin:5px 0 0}
 .kyron-chat-close{background:#203653;color:#fff;border:0;border-radius:9px;padding:9px 12px}
 #kyronChatMessages{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
-.kyron-chat-msg{max-width:88%;padding:11px 13px;border-radius:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
-.kyron-chat-msg.user{align-self:flex-end;background:#205db5;color:#fff}
-.kyron-chat-msg.assistant{align-self:flex-start;background:#1a2b43;color:#e7f0ff}
+.kyron-chat-msg{max-width:92%;padding:13px 15px;border-radius:15px;line-height:1.65;white-space:normal;overflow-wrap:anywhere;font-family:Roboto,"Segoe UI",system-ui,sans-serif;font-size:15px;letter-spacing:.08px}
+.kyron-chat-msg.user{align-self:flex-end;background:#205db5;color:#fff;font-weight:500}
+.kyron-chat-msg.assistant{align-self:flex-start;background:#1a2b43;color:#e7f0ff;font-weight:400}
+.kyron-chat-msg p{margin:0 0 10px}.kyron-chat-msg p:last-child{margin-bottom:0}.kyron-chat-msg h3{font-size:16px;line-height:1.4;margin:12px 0 7px;color:#fff}.kyron-chat-msg ul{margin:5px 0 10px;padding-left:21px}.kyron-chat-msg li{margin:4px 0}.kyron-chat-msg strong{font-weight:750;color:#fff}.kyron-chat-msg hr{border:0;border-top:1px solid #49617f;margin:12px 0}
 .kyron-chat-status{font-size:12px;color:#9fb2ce;padding:0 14px 8px;min-height:18px}
 .kyron-chat-form{display:flex;gap:8px;padding:12px;border-top:1px solid #30415d;background:#0a1525}
 #kyronChatInput{flex:1;min-width:0;resize:none;max-height:120px;border:1px solid #405878;border-radius:12px;padding:12px;background:#fff;color:#142033;font-size:15px}
@@ -1129,10 +1130,41 @@ document.addEventListener("DOMContentLoaded",()=>{
  const messagesBox=document.getElementById("kyronChatMessages");
  const status=document.getElementById("kyronChatStatus");
  const history=[];
+ const renderAssistantText=(node,source)=>{
+  const lines=String(source||"").replace(/\r/g,"").split("\n");
+  const inline=(parent,value)=>{
+   const parts=value.split(/\*\*(.+?)\*\*/g);
+   parts.forEach((part,index)=>{
+    if(index%2){const strong=document.createElement("strong");strong.textContent=part;parent.appendChild(strong);}
+    else parent.appendChild(document.createTextNode(part));
+   });
+  };
+  let paragraph=[];
+  let list=null;
+  const flushParagraph=()=>{
+   if(!paragraph.length)return;
+   const p=document.createElement("p");
+   paragraph.forEach((line,index)=>{if(index)p.appendChild(document.createElement("br"));inline(p,line);});
+   node.appendChild(p);paragraph=[];
+  };
+  const closeList=()=>{list=null;};
+  for(const raw of lines){
+   const line=raw.trim();
+   if(!line){flushParagraph();closeList();continue;}
+   if(/^---+$/.test(line)){flushParagraph();closeList();node.appendChild(document.createElement("hr"));continue;}
+   const heading=line.match(/^#{1,3}\s+(.+)$/);
+   if(heading){flushParagraph();closeList();const h=document.createElement("h3");inline(h,heading[1]);node.appendChild(h);continue;}
+   const bullet=line.match(/^(?:\*|-)\s+(.+)$/);
+   if(bullet){flushParagraph();if(!list){list=document.createElement("ul");node.appendChild(list);}const li=document.createElement("li");inline(li,bullet[1]);list.appendChild(li);continue;}
+   closeList();paragraph.push(raw);
+  }
+  flushParagraph();
+ };
  const addMessage=(role,content)=>{
   const node=document.createElement("div");
   node.className="kyron-chat-msg "+role;
-  node.textContent=content;
+  if(role==="assistant")renderAssistantText(node,content);
+  else node.textContent=content;
   messagesBox.appendChild(node);
   messagesBox.scrollTop=messagesBox.scrollHeight;
  };
@@ -1152,7 +1184,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   send.disabled=true;
   status.textContent="KYRON réfléchit…";
   try{
-   const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-10)})});
+   const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-8)})});
    const data=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(data.error||("Erreur serveur ("+response.status+")."));
    if(typeof data.response!=="string"||!data.response.trim())throw new Error("KYRON n'a pas renvoyé de réponse.");
