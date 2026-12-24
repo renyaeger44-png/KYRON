@@ -1133,7 +1133,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  const renderAssistantText=(node,source)=>{
   const lines=String(source||"").replace(/\r/g,"").split("\n");
   const inline=(parent,value)=>{
-   const parts=value.split(/(\\*\\*[^*]+?\\*\\*|\\*[^*]+?\\*)/g);
+   const parts=value.split(/(\*\*[^*]+?\*\*|\*[^*]+?\*)/g);
    parts.forEach(part=>{
     if(part.startsWith("**")&&part.endsWith("**")){
      const strong=document.createElement("strong");strong.textContent=part.slice(2,-2);parent.appendChild(strong);
