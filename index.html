@@ -469,9 +469,17 @@ function escapeHtml(value){
 
 async function fetchJson(url, options={}){
  const controller=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),12000);
+ const timeout=setTimeout(()=>controller.abort(),10000);
+ const externalSignal=options.signal;
+ let abortFromCaller=null;
+ if(externalSignal){
+  abortFromCaller=()=>controller.abort();
+  if(externalSignal.aborted)controller.abort();
+  else externalSignal.addEventListener("abort",abortFromCaller,{once:true});
+ }
  try{
-  const response=await fetch(url,{...options,signal:options.signal||controller.signal});
+  const requestOptions={...options,signal:controller.signal};
+  const response=await fetch(url,requestOptions);
   if(!response.ok){
    let detail="";
    try{const body=await response.json();detail=body.message||body.error?.message||body.error||body.type||"";}catch(e){}
@@ -479,9 +487,12 @@ async function fetchJson(url, options={}){
   }
   return await response.json();
  }catch(error){
-  if(error.name==="AbortError")throw new Error("Délai de réponse dépassé (12 secondes).");
+  if(error.name==="AbortError")throw new Error("Délai de réponse dépassé (10 secondes) ou recherche annulée.");
   throw error;
- }finally{clearTimeout(timeout);}
+ }finally{
+  clearTimeout(timeout);
+  if(externalSignal&&abortFromCaller)externalSignal.removeEventListener("abort",abortFromCaller);
+ }
 }
 
 
@@ -500,8 +511,8 @@ async function getSearchSuggestions(query){
    const data=await fetchJson(url.toString());return data[1]||[];
   }
  ];
- const all=[];
- for(const attempt of attempts){try{all.push(...await attempt())}catch(error){}}
+ const settled=await Promise.allSettled(attempts.map(attempt=>attempt()));
+ const all=settled.flatMap(result=>result.status==="fulfilled"?result.value:[]);
  const seen=new Set();
  return all.filter(value=>{
   const key=String(value).toLowerCase();
