@@ -73,13 +73,14 @@ const client=configured?window.supabase.createClient(KYRON_BUSINESS_SUPABASE_URL
 const $=id=>document.getElementById(id);
 let approvedSolutions=[];
 function safe(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function safeWebUrl(value){try{const u=new URL(value);return ["https:","http:"].includes(u.protocol)?safe(u.href):"";}catch(e){return "";}}
 function setStatus(id,message){$(id).textContent=message;}
 function renderSolutions(){
  const q=$("searchSolutions").value.trim().toLocaleLowerCase("fr");
  const sector=$("sectorFilter").value;
  const items=approvedSolutions.filter(item=>(!sector||item.sector===sector)&&(!q||[item.title,item.sector,item.location,item.problem,item.solution].join(" ").toLocaleLowerCase("fr").includes(q)));
  $("solutionCount").textContent=approvedSolutions.length+" solution(s)";
- $("solutions").innerHTML=items.length?items.map(item=>'<article class="solution"><span class="tag">'+safe(item.sector)+'</span><h3>'+safe(item.title)+'</h3><p><strong>Besoin :</strong> '+safe(item.problem)+'</p><p>'+safe(item.solution)+'</p><small>📍 '+safe(item.location)+(item.website?' · <a href="'+safe(item.website)+'" target="_blank" rel="noopener noreferrer">Site professionnel ↗</a>':'')+'</small></article>').join(""):'<div class="empty">Aucune solution publiée pour le moment. Revenez bientôt !</div>';
+ $("solutions").innerHTML=items.length?items.map(item=>'<article class="solution"><span class="tag">'+safe(item.sector)+'</span><h3>'+safe(item.title)+'</h3><p><strong>Besoin :</strong> '+safe(item.problem)+'</p><p>'+safe(item.solution)+'</p><small>📍 '+safe(item.location)+(safeWebUrl(item.website)?' · <a href="'+safeWebUrl(item.website)+'" target="_blank" rel="noopener noreferrer">Site professionnel ↗</a>':'')+'</small></article>').join(""):'<div class="empty">Aucune solution publiée pour le moment. Revenez bientôt !</div>';
  $("emptyResults").classList.toggle("hidden",items.length!==0||approvedSolutions.length===0);
 }
 async function loadSolutions(){
