@@ -102,7 +102,7 @@ function sanitizeContent(content) {
       parts.push({ type: "text", text: part.text.slice(0, 12000) });
     } else if (part.type === "image_url" && typeof part.image_url?.url === "string") {
       const url = part.image_url.url;
-      if (/^data:image\/(png|jpeg|webp);base64,/i.test(url) && url.length <= 4 * 1024 * 1024) {
+      if (/^data:image\/(png|jpeg|webp);base64,/i.test(url) && url.length <= 5.2 * 1024 * 1024) {
         parts.push({ type: "image_url", image_url: { url, detail: "auto" } });
       }
     }
