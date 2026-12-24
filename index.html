@@ -990,24 +990,33 @@ async function searchCommons(q,mode){
   const openImages=settled[0].status==="fulfilled"?(settled[0].value.results||[]):[];
   const commonsPages=settled[1].status==="fulfilled"?Object.values(settled[1].value.query?.pages||[]):[];
   const combined=[];
-  openImages.forEach(item=>combined.push({title:item.title||"Image sans titre",creator:item.creator||"Auteur non indiqué",license:(item.license||"À vérifier").toUpperCase()+(item.license_version?" "+item.license_version:""),source:item.foreign_landing_url||item.detail_url||item.url,image:item.thumbnail||item.url,origin:"Openverse"}));
+  openImages.forEach(item=>combined.push({title:item.title||"Image sans titre",creator:item.creator||"Auteur non indiqué",tags:item.tags||[],license:(item.license||"À vérifier").toUpperCase()+(item.license_version?" "+item.license_version:""),source:item.foreign_landing_url||item.detail_url||item.url,image:item.thumbnail||item.url,origin:"Openverse"}));
   commonsPages.forEach(page=>{
    const info=page.imageinfo?.[0];if(!info)return;
    const meta=info.extmetadata||{};
    const creator=(meta.Artist?.value||"").replace(/<[^>]*>/g," ").trim()||"Auteur non indiqué";
    const license=(meta.LicenseShortName?.value||"Licence à vérifier").replace(/<[^>]*>/g," ").trim();
-   combined.push({title:page.title||"Image Wikimedia",creator,license,source:info.descriptionurl||info.url,image:info.thumburl||info.url,origin:"Wikimedia Commons"});
+   combined.push({title:page.title||"Image Wikimedia",creator,tags:[],license,source:info.descriptionurl||info.url,image:info.thumburl||info.url,origin:"Wikimedia Commons"});
   });
   const seen=new Set();
-  /* Filtrer les homonymes et les documents sans rapport avec la recherche. */
-  const ignored=new Set(["season","saison","image","images","picture","pictures","poster","wallpaper","hd","the","and","for","of","a","an"]);
+  /* Classement strict : le sujet doit apparaître dans le titre ou les tags,
+     jamais uniquement dans le nom du photographe. */
+  const ignored=new Set(["season","saison","image","images","picture","pictures","poster","wallpaper","hd","the","and","for","of","a","an","photo","photos"]);
   const wantedTokens=normalizeKYRON(q).split(" ").filter(token=>token&&!ignored.has(token)&&!/^[0-9]+$/.test(token));
-  const relevant=item=>{
-   const haystack=normalizeKYRON([item.title,item.creator].join(" "));
-   const matches=wantedTokens.filter(token=>haystack.includes(token)).length;
-   return !wantedTokens.length||(wantedTokens.length===1?matches===1:matches>=Math.min(2,wantedTokens.length));
+  const scoreImage=item=>{
+   const title=normalizeKYRON(item.title||"");
+   const tags=normalizeKYRON((item.tags||[]).map(tag=>typeof tag==="string"?tag:(tag.name||tag.title||"")).join(" "));
+   const haystack=title+" "+tags;
+   if(!wantedTokens.length)return 0;
+   const matched=wantedTokens.filter(token=>haystack.split(" ").some(word=>word===token)||haystack.includes(token));
+   const phrase=title.includes(normalizeKYRON(q));
+   if(wantedTokens.length===1)return matched.length===1?5:0;
+   if(phrase)return 10+matched.length;
+   return matched.length>=Math.ceil(wantedTokens.length*0.7)?matched.length:0;
   };
-  const images=combined.filter(item=>item.image&&item.source&&relevant(item)&&!seen.has(item.image)&&(seen.add(item.image),true)).slice(0,24);
+  const images=combined.map(item=>({...item,relevance:scoreImage(item)}))
+   .filter(item=>item.image&&item.source&&item.relevance>0&&!seen.has(item.image)&&(seen.add(item.image),true))
+   .sort((a,b)=>b.relevance-a.relevance).slice(0,24);
   const suggestions=await getSearchSuggestions(q);
   const links='<div class="source-links"><a href="'+pinLink+'" target="_blank" rel="noopener noreferrer">📌 Pinterest ↗</a><a href="'+googleImages+'" target="_blank" rel="noopener noreferrer">Google Images ↗</a></div>';
   if(!images.length){
@@ -1017,17 +1026,30 @@ async function searchCommons(q,mode){
   results.innerHTML='<h2 class="results-title">Images : '+escapeHtml(q)+'</h2><p class="source-note">KYRON rassemble maintenant des images d’Openverse et de Wikimedia Commons. Les résultats peuvent contenir des homonymes : vérifie le sujet, le crédit et la licence sur la page d’origine.</p>'+links+showSpellingSuggestions(q,suggestions)+'<div class="image-grid">'+images.map(item=>'<article class="image-card"><a href="'+escapeHtml(item.source)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" referrerpolicy="no-referrer" src="'+escapeHtml(item.image)+'" alt="'+escapeHtml(item.title)+'"></a><div class="card-info"><h3>'+escapeHtml(item.title)+'</h3><p>Crédit : '+escapeHtml(item.creator)+'</p><p>Licence : '+escapeHtml(item.license)+'</p><p>Catalogue : '+item.origin+'</p><a href="'+escapeHtml(item.source)+'" target="_blank" rel="noopener noreferrer">Voir l’original ↗</a></div></article>').join("")+'</div>';
   return;
  }
+ const wantedVideoTokens=normalizeKYRON(q).split(" ").filter(Boolean).slice(0,8);
  const term=q.replace(/["\\]/g," ").trim().split(/\s+/).slice(0,8).join(" ");
- const archiveQuery='mediatype:movies AND (title:('+term+') OR subject:('+term+'))';
+ const archiveQuery='mediatype:movies AND ('+term.split(/\s+/).map(word=>'title:('+word+') OR subject:('+word+')').join(" OR ")+')';
  const archiveUrl=new URL("https://archive.org/advancedsearch.php");
  archiveUrl.searchParams.set("q",archiveQuery);
- ["identifier","title","creator","year","description"].forEach(field=>archiveUrl.searchParams.append("fl[]",field));
- archiveUrl.searchParams.set("rows","20");archiveUrl.searchParams.set("output","json");archiveUrl.searchParams.set("sort[]","downloads desc");
+ ["identifier","title","creator","year","description","subject"].forEach(field=>archiveUrl.searchParams.append("fl[]",field));
+ archiveUrl.searchParams.set("rows","60");archiveUrl.searchParams.set("output","json");archiveUrl.searchParams.set("sort[]","downloads desc");
  let docs=[];
  try{const data=await fetchJson(archiveUrl.toString());docs=(data.response?.docs||[]).filter(item=>item.identifier);}
  catch(error){console.warn("Recherche vidéo Internet Archive indisponible",error);}
  const seenIds=new Set();
- docs=docs.filter(item=>!seenIds.has(item.identifier)&&(seenIds.add(item.identifier),true));
+ const scoreVideo=item=>{
+  const title=normalizeKYRON(item.title||"");
+  const subjects=normalizeKYRON((Array.isArray(item.subject)?item.subject:[item.subject||""]).join(" "));
+  const haystack=title+" "+subjects;
+  if(!wantedVideoTokens.length)return 0;
+  const matched=wantedVideoTokens.filter(token=>haystack.includes(token));
+  if(wantedVideoTokens.length===1)return title.includes(wantedVideoTokens[0])?5:0;
+  if(title.includes(normalizeKYRON(q)))return 10+matched.length;
+  return matched.length>=Math.ceil(wantedVideoTokens.length*0.7)?matched.length:0;
+ };
+ docs=docs.map(item=>({...item,relevance:scoreVideo(item)}))
+  .filter(item=>item.relevance>0&&!seenIds.has(item.identifier)&&(seenIds.add(item.identifier),true))
+  .sort((a,b)=>b.relevance-a.relevance).slice(0,20);
  if(!docs.length){
   results.innerHTML='<h2 class="results-title">Vidéos : '+escapeHtml(q)+'</h2>'+videoLinks+'<div class="status">Aucune vidéo publique correspondante n’a été trouvée dans Internet Archive. Les liens ci-dessus permettent d’élargir la recherche sur les plateformes vidéo.</div><p class="source-note">Les vidéos YouTube, Vimeo et Dailymotion s’ouvrent sur leurs plateformes d’origine. KYRON ne contourne pas leurs règles d’accès.</p>';
   return;
