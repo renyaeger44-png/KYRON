@@ -23,3 +23,17 @@ Le fichier `index.js` est un proxy Cloudflare Worker. Il garde la clé DeepL cô
 - Le Worker n'accepte que l'origine GitHub Pages de KYRON.
 - Le Worker limite les textes à 4 500 caractères par requête.
 - Une URL de Worker doit être reliée à KYRON dans `index.html` après le déploiement.
+
+## Déploiement automatique — assistant KYRON
+
+La configuration `wrangler.toml` définit `assistant.js` comme point d'entrée du Worker assistant et active le binding Workers AI nommé `AI`.
+
+Pour le projet **Workers Builds** relié au dépôt GitHub :
+
+- Branche de production : `main`
+- Répertoire racine : `cloudflare-worker`
+- Commande de construction : laisser vide
+- Commande de déploiement : `npx wrangler deploy`
+
+Un commit sur `main` déclenche la première compilation puis le déploiement automatique. Le service de traduction `index.js` est distinct et ne fait pas partie de ce déploiement assistant.
+
