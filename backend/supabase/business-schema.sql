@@ -11,7 +11,7 @@ create table if not exists public.business_proposals (
   contact_email text not null check (char_length(contact_email) between 5 and 160),
   problem text not null check (char_length(problem) between 10 and 1200),
   solution text not null check (char_length(solution) between 20 and 2000),
-  website text check (website is null or char_length(website) <= 250),
+  website text check (website is null or (char_length(website) <= 250 and website ~* '^https?://')),
   status text not null default 'pending' check (status in ('pending','approved','rejected')),
   created_at timestamptz not null default now(),
   reviewed_at timestamptz,
