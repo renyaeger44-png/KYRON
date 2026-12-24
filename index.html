@@ -467,17 +467,21 @@ function escapeHtml(value){
  }[c]));
 }
 
-async function fetchJson(url){
- const response = await fetch(url);
- if(!response.ok){
-  let detail = "";
-  try{
-   const body = await response.json();
-   detail = body.message || body.error?.message || body.error || body.type || "";
-  }catch(e){}
-  throw new Error("Service HTTP "+response.status+(detail ? " : "+detail : ""));
- }
- return response.json();
+async function fetchJson(url, options={}){
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),12000);
+ try{
+  const response=await fetch(url,{...options,signal:options.signal||controller.signal});
+  if(!response.ok){
+   let detail="";
+   try{const body=await response.json();detail=body.message||body.error?.message||body.error||body.type||"";}catch(e){}
+   throw new Error("Service HTTP "+response.status+(detail?" : "+detail:""));
+  }
+  return await response.json();
+ }catch(error){
+  if(error.name==="AbortError")throw new Error("Délai de réponse dépassé (12 secondes).");
+  throw error;
+ }finally{clearTimeout(timeout);}
 }
 
 
@@ -541,8 +545,7 @@ async function searchWeb(q){
  const bing="https://www.bing.com/search?q="+encodeURIComponent(q);
  const duck="https://duckduckgo.com/?q="+encodeURIComponent(q);
  const links='<div class="web-tools"><a href="'+google+'" target="_blank" rel="noopener noreferrer">Google ↗</a><a href="'+bing+'" target="_blank" rel="noopener noreferrer">Bing ↗</a><a href="'+duck+'" target="_blank" rel="noopener noreferrer">DuckDuckGo ↗</a></div>';
- const suggestions=await getSearchSuggestions(q);
- let html='<h2 class="results-title">Résultats Web : '+escapeHtml(q)+'</h2>'+links+showSpellingSuggestions(q,suggestions);
+ let html='<h2 class="results-title">Résultats Web : '+escapeHtml(q)+'</h2>'+links;
  if(pages.length){
   html+='<h3 class="results-title">Encyclopédie — Wikipédia</h3>'+pages.map(page=>'<article class="result">'+(page.thumbnail?.source?'<img loading="lazy" src="'+escapeHtml(page.thumbnail.source)+'" alt="">':'')+'<div><h3>'+escapeHtml(page.title)+'</h3><p>'+escapeHtml(page.extract||"Résumé indisponible.")+'</p><a href="'+escapeHtml(page.fullurl||"https://fr.wikipedia.org")+'" target="_blank" rel="noopener noreferrer">Lire la page ↗</a></div></article>').join("");
  }
@@ -571,6 +574,12 @@ async function searchWeb(q){
  if(!pages.length&&!archiveDocs.length&&!researchWorks.length) html+='<div class="status">Aucun résultat récupérable depuis les catalogues intégrés pour cette recherche. Essaie les moteurs externes ci-dessus.</div>';
  html+='<p class="source-note">KYRON rassemble des résultats de Wikipédia, d’Internet Archive et des références scientifiques Crossref. Les références scientifiques décrivent des publications : leur texte intégral peut rester payant ou protégé. Google, Bing et DuckDuckGo ouvrent leurs propres résultats. Les services externes peuvent être temporairement indisponibles.</p>';
  results.innerHTML=html;
+ getSearchSuggestions(q).then(suggestions=>{
+  if(queryInput.value.trim()===q && type==="web" && suggestions.length){
+   const heading=results.querySelector(".results-title");
+   if(heading)heading.insertAdjacentHTML("afterend",showSpellingSuggestions(q,suggestions));
+  }
+ }).catch(()=>{});
 }
 /* RÉSUMÉS FRANÇAIS — SYNOPSIS D'ANIMÉS */
 const frenchSummaryCache = new Map();
@@ -668,13 +677,13 @@ async function searchAnime(q){
   results.innerHTML='<h2 class="results-title">Animés</h2><div class="status">Aucun animé correspondant trouvé. Essaie un autre titre ou consulte les catalogues partenaires.</div><div class="source-links"><a href="https://anilist.co/search/anime?search='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">AniList ↗</a><a href="https://kitsu.io/anime?filter[text]='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">Kitsu ↗</a></div>';
   return;
  }
- const cards=(await Promise.all(anime.slice(0,18).map(async item=>{
+ const cards=(await Promise.all(anime.slice(0,18).map(async (item,index)=>{
   const title=item.title?.english||item.title?.romaji||item.title?.native||"Titre inconnu";
   const image=item.coverImage?.large||item.coverImage?.medium||"";
-  /* Ne jamais afficher le synopsis brut d'AniList/Kitsu : il est souvent en anglais. */
-  let description=await getFrenchAnimeSummary(title);
+  /* Limiter les appels secondaires : seuls les trois premiers titres sont enrichis en français. */
+  let description=index<3?await getFrenchAnimeSummary(title):"";
   if(!description||description==="Résumé français indisponible pour cet animé."){
-   description="Aucun synopsis français fiable n’est disponible pour le moment.";
+   description=index<3?"Synopsis français indisponible.":"Ouvre la fiche du catalogue pour consulter le synopsis.";
   }
   description=String(description).replace(/<br\s*\/?>/gi," ").replace(/<[^>]*>/g," ").slice(0,520);
   const genres=(item.genres||[]).map(frenchGenre).join(", ")||"Non précisés";
@@ -867,7 +876,7 @@ async function searchManga(q){
   html+='<h3 class="results-title">Catalogue manga — AniList</h3><div class="book-grid">'+(await Promise.all(ani.slice(0,12).map(async (item,index)=>{
    const title=item.title?.english||item.title?.romaji||item.title?.native||"Titre inconnu";
    const cover=item.coverImage?.large||item.coverImage?.medium||"";
-   const description=await getFrenchMangaSummary(title);
+   const description=index<3?await getFrenchMangaSummary(title):"Synopsis non chargé pour accélérer l’affichage.";
    const genres=(item.genres||[]).map(frenchGenre).join(", ")||"Non précisés";
    const link=item.siteUrl||"https://anilist.co/search/manga?search="+encodeURIComponent(title);
    return '<article class="book-card">'+(cover?'<img src="'+escapeHtml(cover)+'" alt="'+escapeHtml(title)+'" loading="lazy" referrerpolicy="no-referrer">':'')+'<div class="card-info"><h3>'+escapeHtml(title)+'</h3><p>'+escapeHtml(description)+'</p><p>Genres : '+escapeHtml(genres)+'</p><p>Chapitres : '+escapeHtml(item.chapters??"Non précisé")+' · Volumes : '+escapeHtml(item.volumes??"Non précisé")+'</p><a href="'+escapeHtml(link)+'" target="_blank" rel="noopener noreferrer">Voir la fiche ↗</a></div></article>';
@@ -887,7 +896,7 @@ async function searchManga(q){
  }
  if(docs.length){
   showStatus("Vérification des licences des documents d’archives...");
-  const checked=await Promise.all(docs.map(async item=>{
+  const checked=await Promise.all(docs.slice(0,5).map(async item=>{
    try{
     const meta=await fetchJson("https://archive.org/metadata/"+encodeURIComponent(item.identifier));
     const license=meta.metadata?.licenseurl||meta.metadata?.license||"";
