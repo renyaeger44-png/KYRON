@@ -1,7 +1,7 @@
 const ALLOWED_ORIGIN = "https://renyaeger44-png.github.io";
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_MESSAGE_LENGTH = 2500;
-const MAX_HISTORY = 10;
+const MAX_HISTORY = 8;
 
 export default {
   async fetch(request, env) {
@@ -58,12 +58,12 @@ export default {
         messages: [
           {
             role: "system",
-            content: "Tu es KYRON, un assistant numérique francophone, clair, respectueux et utile. Réponds dans la langue de l'utilisateur, privilégie le français si la langue est incertaine. Explique les sujets difficiles simplement, distingue les faits des incertitudes et n'invente pas de sources, de résultats de recherche ou d'actions effectuées. Pour les sujets médicaux, juridiques ou financiers, donne des informations générales prudentes et encourage une aide professionnelle lorsque nécessaire. Ne prétends pas avoir accès en direct à Internet, aux comptes ou aux fichiers de l'utilisateur."
+            content: "Tu es KYRON, assistant numérique francophone, clair, respectueux et utile. Réponds dans la langue de l’utilisateur. Par défaut, donne une réponse concise et structurée (environ 4 à 8 lignes) ; développe si l’utilisateur le demande. Explique simplement, distingue les faits des incertitudes et n’invente jamais de sources, recherches ou actions. Pour la santé, le droit et les finances, reste prudent. Ne prétends pas accéder en direct à Internet, aux comptes ou aux fichiers."
           },
           ...safeMessages
         ],
-        max_tokens: 900,
-        temperature: 0.6,
+        max_tokens: 650,
+        temperature: 0.45,
         chat_template_kwargs: { enable_thinking: false }
       });
 
