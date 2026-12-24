@@ -1161,8 +1161,11 @@ document.addEventListener("DOMContentLoaded",()=>{
    if(selectedFiles.some(item=>item.name===file.name&&item.size===file.size)){continue;}
    const allowed=/\.(png|jpe?g|webp|pdf|txt|md|csv|json)$/i.test(file.name);
    if(!allowed){status.textContent="Format non pris en charge : "+file.name;continue;}
-   const limit=/\.(png|jpe?g|webp)$/i.test(file.name)?2.5*1024*1024:5*1024*1024;
+   const isImage=/\.(png|jpe?g|webp)$/i.test(file.name);
+   const limit=isImage?2.5*1024*1024:5*1024*1024;
    if(file.size>limit){status.textContent=file.name+" est trop volumineux. Limite : "+(limit/1024/1024).toFixed(1)+" Mo.";continue;}
+   const imageBytes=selectedFiles.filter(item=>/\.(png|jpe?g|webp)$/i.test(item.name)).reduce((sum,item)=>sum+item.size,0);
+   if(isImage&&imageBytes+file.size>3.8*1024*1024){status.textContent="Pour les images, la taille totale par message est limitée à 3,8 Mo.";continue;}
    selectedFiles.push(file);
   }
   fileInput.value="";
@@ -1284,6 +1287,10 @@ document.addEventListener("DOMContentLoaded",()=>{
    const data=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(data.error||("Erreur serveur ("+response.status+")."));
    if(typeof data.response!=="string"||!data.response.trim())throw new Error("KYRON n'a pas renvoyé de réponse.");
+   const lastUserEntry=history[history.length-1];
+   if(lastUserEntry?.role==="user"&&Array.isArray(lastUserEntry.content)){
+    lastUserEntry.content=displayText+(filesToSend.length?" [fichiers analysés : "+filesToSend.map(file=>file.name).join(", ")+"]":"");
+   }
    history.push({role:"assistant",content:data.response});
    const answerNode=addMessage("assistant",data.response);
    if(Array.isArray(data.sources)&&data.sources.length){
