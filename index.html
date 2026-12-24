@@ -1271,10 +1271,12 @@ document.addEventListener("DOMContentLoaded",()=>{
   attachButton.disabled=true;
   fileInput.disabled=true;
   status.textContent=filesToSend.length?"Lecture des fichiers…":"KYRON réfléchit…";
+  let userMessageAdded=false;
   try{
    const fileParts=await prepareAttachments(filesToSend);
    const contentParts=[{type:"text",text:displayText},...fileParts];
    history.push({role:"user",content:contentParts.length===1?displayText:contentParts});
+   userMessageAdded=true;
    selectedFiles=[];
    renderAttachments();
    status.textContent=webSearchToggle.checked?"Recherche sur le Web puis analyse…":"KYRON réfléchit…";
@@ -1301,7 +1303,7 @@ document.addEventListener("DOMContentLoaded",()=>{
    status.textContent="";
   }catch(error){
    status.textContent=error.message||"Connexion impossible. Réessaie.";
-   history.pop();
+   if(userMessageAdded)history.pop();
   }finally{
    send.disabled=false;
    attachButton.disabled=false;
