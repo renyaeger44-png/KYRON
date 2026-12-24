@@ -864,7 +864,7 @@ async function searchManga(q){
  const docs=tasks[2].status==="fulfilled"?(tasks[2].value.response?.docs||[]).filter(item=>item.identifier):[];
  let html='<h2 class="results-title">Mangas & scans : '+escapeHtml(q)+'</h2><div class="source-links"><a href="https://mangaplus.shueisha.co.jp/" target="_blank" rel="noopener noreferrer">MANGA Plus ↗</a><a href="https://www.webtoons.com/fr/" target="_blank" rel="noopener noreferrer">WEBTOON ↗</a><a href="https://www.viz.com/shonenjump" target="_blank" rel="noopener noreferrer">VIZ / Shonen Jump ↗</a></div>';
  if(ani.length){
-  html+='<h3 class="results-title">Catalogue manga — AniList</h3><div class="book-grid">'+(await Promise.all(ani.slice(0,12).map(async item=>{
+  html+='<h3 class="results-title">Catalogue manga — AniList</h3><div class="book-grid">'+(await Promise.all(ani.slice(0,12).map(async (item,index)=>{
    const title=item.title?.english||item.title?.romaji||item.title?.native||"Titre inconnu";
    const cover=item.coverImage?.large||item.coverImage?.medium||"";
    const description=await getFrenchMangaSummary(title);
